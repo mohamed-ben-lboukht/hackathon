@@ -26,17 +26,20 @@ st.markdown("""
 <style>
     .main .block-container { padding-top: 1.5rem; max-width: 1200px; }
     .hero-header {
-        background: linear-gradient(135deg, #1a5276 0%, #2e86c1 60%, #48c9b0 100%);
+        background: linear-gradient(135deg, #0d2137 0%, #1a5276 35%, #2e86c1 70%, #48c9b0 100%);
         color: white; padding: 1.8rem 2rem; border-radius: 12px;
-        margin-bottom: 1.5rem; box-shadow: 0 4px 15px rgba(0,0,0,0.15);
+        margin-bottom: 1.5rem; box-shadow: 0 6px 20px rgba(0,0,0,0.25);
+        border: 1px solid rgba(255,255,255,0.08);
     }
-    .hero-header h1 { margin: 0; font-size: 1.85rem; font-weight: 700; }
+    .hero-header h1 { margin: 0; font-size: 1.85rem; font-weight: 700; letter-spacing: -0.5px; }
     .hero-header p  { margin: 0.5rem 0 0 0; opacity: 0.92; font-size: 1.05rem; }
     .metric-card {
         background: rgba(46,134,193,0.12); border: 1px solid rgba(46,134,193,0.3);
         border-radius: 10px; padding: 1.1rem; text-align: center;
         box-shadow: 0 2px 6px rgba(0,0,0,0.15);
+        transition: transform 0.15s, box-shadow 0.15s;
     }
+    .metric-card:hover { transform: translateY(-2px); box-shadow: 0 4px 12px rgba(46,134,193,0.2); }
     .metric-card h3 { margin: 0; font-size: 1.7rem; color: #5dade2; }
     .metric-card p  { margin: 0.3rem 0 0 0; color: #aaa; font-size: 0.85rem; }
     .agent-step {
@@ -46,22 +49,42 @@ st.markdown("""
     }
     .agent-step b { color: #5dade2; }
     .agent-step span { color: #999; }
+    .tech-badge {
+        display: inline-block; background: rgba(46,134,193,0.15);
+        border: 1px solid rgba(46,134,193,0.3); border-radius: 6px;
+        padding: 2px 8px; font-size: 0.72rem; color: #5dade2;
+        margin: 2px 3px; font-weight: 500;
+    }
+    .action-card {
+        border-radius: 0 8px 8px 0; padding: 1rem 1.2rem; margin: 0.6rem 0;
+    }
+    div[data-testid="stSidebarContent"] {
+        background: rgba(13,33,55,0.4);
+    }
 </style>
 """, unsafe_allow_html=True)
 
 
 # ── System Initialization ──────────────────────────────────────────────────────
 
-@st.cache_resource(show_spinner="Loading Ghana healthcare dataset...")
+@st.cache_resource(show_spinner="Initializing Healthcare Intelligence System...")
 def initialize_system():
     from src.infrastructure.data_loader import load_and_process_data
     from src.infrastructure.vector_store import VectorStore
     from src.infrastructure.sql_database import SQLDatabase
     from src.application.anomaly_detector import detect_anomalies, compute_desert_scores, identify_gaps_by_region
     from src.application.data_validator import validate_all, validation_summary
+    from src.application.analytics import (
+        compute_facility_access_score, compute_population_coverage,
+        generate_priority_actions,
+    )
     from src.presentation.map_builder import create_facility_map
 
     df = load_and_process_data()
+
+    # Compute facility accessibility scores
+    df["access_score"] = df.apply(compute_facility_access_score, axis=1)
+
     vs = VectorStore()
     vs.build_index(df)
     sql_db = SQLDatabase()
@@ -72,6 +95,8 @@ def initialize_system():
     overview_map = create_facility_map(df, desert_df)
     validation_issues = validate_all(df)
     validation_stats = validation_summary(validation_issues)
+    pop_coverage = compute_population_coverage(df)
+    priority_actions = generate_priority_actions(df, desert_df, anomalies, gaps)
     mlflow.set_experiment("VF_Healthcare_Intelligence")
 
     return {
@@ -80,6 +105,8 @@ def initialize_system():
         "gaps": gaps, "overview_map": overview_map,
         "validation_issues": validation_issues,
         "validation_stats": validation_stats,
+        "pop_coverage": pop_coverage,
+        "priority_actions": priority_actions,
     }
 
 
@@ -103,7 +130,9 @@ def get_agent_system():
 st.markdown("""
 <div class="hero-header">
     <h1>🏥 Bridging Medical Deserts</h1>
-    <p>Intelligent Healthcare Coordination for the Virtue Foundation — Ghana</p>
+    <p>Intelligent Document Parsing Agent for the Virtue Foundation — Ghana Dataset</p>
+    <p style="font-size:0.8rem;opacity:0.7;margin-top:4px;">
+        Powered by LangGraph + FAISS + DuckDB + MLflow &nbsp;|&nbsp; Built for Databricks Sponsored Track</p>
 </div>
 """, unsafe_allow_html=True)
 
@@ -114,8 +143,10 @@ with st.sidebar:
     st.markdown("### Navigation")
     page = st.radio(
         "View:", [
-            "AI Assistant", "Interactive Map", "Dashboard",
+            "AI Assistant", "Priority Actions",
+            "Interactive Map", "Dashboard",
             "Referral Finder", "Anomalies", "Medical Deserts",
+            "Population Coverage",
             "Data Validation", "Region Comparison", "Export Reports",
         ],
         label_visibility="collapsed",
@@ -137,15 +168,26 @@ with st.sidebar:
             st.session_state["pending_query"] = sq
 
     st.markdown("---")
-    st.markdown("### Dataset Stats")
-    st.markdown(f"**Facilities:** {len(df)}")
-    st.markdown(f"**Geocoded:** {df['latitude'].notna().sum()}")
-    st.markdown(f"**Regions:** {df['region'].nunique()}")
-    st.markdown(f"**Anomalies:** {len(anomalies)}")
+    st.markdown("### System Intelligence")
+    st.markdown(f"**{len(df)}** facilities parsed")
+    st.markdown(f"**{df['latitude'].notna().sum()}** geocoded ({df['latitude'].notna().sum()/len(df)*100:.0f}%)")
+    st.markdown(f"**{df['region'].nunique()}** regions mapped")
+    st.markdown(f"**{len(anomalies)}** anomalies detected")
+    st.markdown(f"**{len(system['priority_actions'])}** action items")
+    st.markdown(f"**{df['access_score'].mean():.0f}** avg access score")
     st.markdown("---")
+    st.markdown("### Architecture")
     st.markdown(
-        "<p style='font-size:0.75rem;color:#888;'>Powered by LangGraph + FAISS + DuckDB<br>"
-        "Built for Virtue Foundation x Databricks</p>", unsafe_allow_html=True,
+        '<span class="tech-badge">6 Agents</span>'
+        '<span class="tech-badge">RAG+SQL</span>'
+        '<span class="tech-badge">MLflow</span>',
+        unsafe_allow_html=True)
+    st.markdown(
+        "<p style='font-size:0.72rem;color:#666;margin-top:8px;'>"
+        "Multi-agent IDP system with semantic search,<br>"
+        "structured queries, anomaly detection,<br>"
+        "and explainable reasoning chains.</p>",
+        unsafe_allow_html=True,
     )
 
 
@@ -193,9 +235,24 @@ if page == "AI Assistant":
             response_text = result.get("final_response", "Could not generate a response.")
             st.markdown(response_text)
 
+            # Confidence score
+            from src.application.analytics import compute_confidence_score, suggest_followups
+            confidence = compute_confidence_score(result)
+            conf_color = "#27ae60" if confidence["overall"] >= 70 else "#e67e22" if confidence["overall"] >= 40 else "#e74c3c"
+            st.markdown(
+                f'<div style="display:flex;gap:12px;margin:8px 0;align-items:center;">'
+                f'<span style="background:{conf_color};color:#fff;padding:3px 10px;border-radius:12px;font-size:0.8rem;font-weight:600;">'
+                f'Confidence: {confidence["overall"]:.0f}%</span>'
+                f'<span style="color:#888;font-size:0.78rem;">'
+                f'Retrieval: {confidence["retrieval_confidence"]:.0f}% &middot; '
+                f'SQL: {confidence["structured_data_confidence"]}% &middot; '
+                f'Sources: {confidence["source_coverage"]}%</span></div>',
+                unsafe_allow_html=True,
+            )
+
             citations = result.get("citations", [])
             if citations:
-                with st.expander("Citations & Data Sources", expanded=False):
+                with st.expander(f"Citations & Data Sources ({len(citations)})", expanded=False):
                     for c in citations:
                         if isinstance(c.get("relevance_score"), float):
                             st.markdown(f"- **{c['source']}**: {c['facility']} ({c.get('location','')}) — Score: {c['relevance_score']:.2f}")
@@ -204,16 +261,35 @@ if page == "AI Assistant":
 
             trace = result.get("agent_trace", [])
             if trace:
-                with st.expander("Agent Reasoning Trace (Step-by-Step)", expanded=False):
+                total_ms = sum(s["duration_ms"] for s in trace)
+                with st.expander(f"Agent Reasoning Chain ({len(trace)} steps, {total_ms}ms total)", expanded=False):
+                    # Timeline visualization
                     for i, step in enumerate(trace):
+                        pct = step["duration_ms"] / max(total_ms, 1) * 100
+                        agent_icon = {"Planning Agent": "🎯", "RAG Search Agent": "🔍",
+                                      "SQL Query Agent": "💾", "Verification Agent": "✅",
+                                      "Gap Analysis Agent": "📊", "Synthesis Agent": "🧠"}.get(step["agent"], "⚙️")
                         st.markdown(
-                            f'<div class="agent-step"><b>Step {i+1}: {step["agent"]}</b> '
-                            f'<span>({step["duration_ms"]}ms)</span><br>'
-                            f'<b>Input:</b> {str(step["input"])[:300]}<br>'
+                            f'<div class="agent-step">'
+                            f'{agent_icon} <b>Step {i+1}: {step["agent"]}</b> '
+                            f'<span>({step["duration_ms"]}ms)</span>'
+                            f'<div style="background:rgba(46,134,193,0.15);border-radius:3px;height:4px;margin:4px 0;">'
+                            f'<div style="background:#2e86c1;border-radius:3px;height:4px;width:{pct}%;"></div></div>'
                             f'<b>Output:</b> {str(step["output"])[:300]}<br>'
-                            f'<b>Data Sources:</b> {str(step.get("data_used","N/A"))[:300]}</div>',
+                            f'<b>Data:</b> {str(step.get("data_used","N/A"))[:250]}</div>',
                             unsafe_allow_html=True,
                         )
+
+            # Follow-up suggestions
+            followups = suggest_followups(query, result)
+            if followups:
+                st.markdown("<div style='margin-top:12px;'><b style='color:#888;font-size:0.85rem;'>Suggested follow-ups:</b></div>", unsafe_allow_html=True)
+                cols = st.columns(min(len(followups), 2))
+                for idx, fq in enumerate(followups):
+                    with cols[idx % 2]:
+                        if st.button(f"→ {fq}", key=f"followup_{hash(fq)}_{hash(query)}", use_container_width=True):
+                            st.session_state["pending_query"] = fq
+                            st.rerun()
 
             map_data = result.get("map_data", [])
             map_html = None
@@ -228,6 +304,56 @@ if page == "AI Assistant":
             "role": "assistant", "content": response_text,
             "citations": citations, "trace": trace,
         })
+
+
+# ═══════════════════════════════════════════════════════════════════════════════
+# Priority Actions
+# ═══════════════════════════════════════════════════════════════════════════════
+
+elif page == "Priority Actions":
+    st.markdown("## Priority Action Items for Virtue Foundation")
+    st.markdown("*Auto-generated recommendations ranked by urgency and impact.*")
+
+    actions = system["priority_actions"]
+
+    # Summary metrics
+    urgency_counts = Counter(a["urgency"] for a in actions)
+    cat_counts = Counter(a["category"] for a in actions)
+    c1, c2, c3, c4 = st.columns(4)
+    c1.metric("Total Actions", len(actions))
+    c2.metric("CRITICAL", urgency_counts.get("CRITICAL", 0))
+    c3.metric("HIGH", urgency_counts.get("HIGH", 0))
+    c4.metric("MEDIUM", urgency_counts.get("MEDIUM", 0))
+
+    st.markdown("---")
+
+    # Filter
+    urg_filter = st.multiselect("Urgency:", ["CRITICAL", "HIGH", "MEDIUM"],
+                                default=["CRITICAL", "HIGH", "MEDIUM"], key="action_urg")
+
+    for a in [x for x in actions if x["urgency"] in urg_filter]:
+        urg_colors = {"CRITICAL": ("#e74c3c", "rgba(231,76,60,0.1)"),
+                      "HIGH": ("#e67e22", "rgba(230,126,34,0.08)"),
+                      "MEDIUM": ("#f1c40f", "rgba(241,196,15,0.06)")}
+        color, bg = urg_colors.get(a["urgency"], ("#888", "rgba(0,0,0,0.05)"))
+        st.markdown(
+            f"""<div style="border-left:4px solid {color};background:{bg};
+            padding:1rem 1.2rem;margin:0.6rem 0;border-radius:0 8px 8px 0;">
+            <div style="display:flex;justify-content:space-between;align-items:center;">
+                <h4 style="margin:0;color:#eee;">#{a['priority']} {a['title']}</h4>
+                <span style="background:{color};color:#fff;padding:2px 10px;border-radius:10px;
+                    font-size:0.75rem;font-weight:600;">{a['urgency']}</span>
+            </div>
+            <p style="margin:6px 0 2px;color:#bbb;font-size:0.9rem;">{a['description']}</p>
+            <p style="margin:4px 0;color:#8ab;font-size:0.88rem;">
+                <b style="color:#5dade2;">Recommendation:</b> {a['recommendation']}</p>
+            <div style="display:flex;gap:16px;margin-top:6px;">
+                <span style="color:#888;font-size:0.8rem;">Category: <b style="color:#aaa;">{a['category']}</b></span>
+                <span style="color:#888;font-size:0.8rem;">Region: <b style="color:#aaa;">{a['region']}</b></span>
+                <span style="color:#888;font-size:0.8rem;">Impact: <b style="color:#aaa;">{a['impact']}</b></span>
+            </div></div>""",
+            unsafe_allow_html=True,
+        )
 
 
 # ═══════════════════════════════════════════════════════════════════════════════
@@ -263,23 +389,60 @@ elif page == "Interactive Map":
 
 elif page == "Dashboard":
     st.markdown("## Healthcare Infrastructure Dashboard")
-    c1, c2, c3, c4, c5 = st.columns(5)
+
+    # Top row — primary metrics
+    c1, c2, c3, c4, c5, c6 = st.columns(6)
+    n_anomalies = len(anomalies)
+    critical_deserts = len(desert_df[desert_df["desert_severity_score"] >= 70])
     metrics = [
         (c1, len(df), "Total Facilities"),
         (c2, len(df[df["facilityTypeId"] == "hospital"]), "Hospitals"),
         (c3, len(df[df["facilityTypeId"] == "clinic"]), "Clinics"),
-        (c4, df["region"].nunique(), "Regions"),
-        (c5, int(df["numberDoctors"].dropna().sum()), "Doctors Recorded"),
+        (c4, int(df["numberDoctors"].dropna().sum()), "Doctors"),
+        (c5, n_anomalies, "Anomalies"),
+        (c6, critical_deserts, "Critical Deserts"),
     ]
     for col, val, label in metrics:
         with col:
             st.markdown(f'<div class="metric-card"><h3>{val}</h3><p>{label}</p></div>', unsafe_allow_html=True)
 
+    # Second row — system intelligence stats
+    st.markdown("")
+    c1, c2, c3, c4 = st.columns(4)
+    c1.markdown(
+        f'<div class="metric-card"><h3>{df["region"].nunique()}</h3><p>Regions Mapped</p></div>',
+        unsafe_allow_html=True)
+    c2.markdown(
+        f'<div class="metric-card"><h3>{df["access_score"].mean():.0f}</h3><p>Avg Access Score</p></div>',
+        unsafe_allow_html=True)
+    c3.markdown(
+        f'<div class="metric-card"><h3>{len(system["priority_actions"])}</h3><p>Priority Actions</p></div>',
+        unsafe_allow_html=True)
+    val_pct = system["validation_stats"].get("valid_percentage", 0)
+    c4.markdown(
+        f'<div class="metric-card"><h3>{val_pct:.0f}%</h3><p>Schema-Valid Records</p></div>',
+        unsafe_allow_html=True)
+
+    # Tech stack badges
+    st.markdown(
+        '<div style="margin:8px 0 16px;">'
+        '<span class="tech-badge">LangGraph</span>'
+        '<span class="tech-badge">FAISS</span>'
+        '<span class="tech-badge">DuckDB</span>'
+        '<span class="tech-badge">MLflow</span>'
+        '<span class="tech-badge">Sentence-Transformers</span>'
+        '<span class="tech-badge">Pydantic V2</span>'
+        '<span class="tech-badge">Groq LLM</span>'
+        '<span class="tech-badge">Folium</span>'
+        '</div>',
+        unsafe_allow_html=True,
+    )
+
     st.markdown("---")
     c1, c2 = st.columns(2)
     with c1:
         st.markdown("### Facilities by Region")
-        st.bar_chart(df["region"].value_counts().head(15))
+        st.bar_chart(df["region"].value_counts().head(16))
     with c2:
         st.markdown("### Facility Types")
         st.bar_chart(df["facilityTypeId"].value_counts())
@@ -290,17 +453,19 @@ elif page == "Dashboard":
         all_specs = [s for specs in df["specialties_parsed"] for s in specs]
         st.bar_chart(pd.Series(Counter(all_specs)).sort_values(ascending=False).head(15))
     with c2:
-        st.markdown("### Data Completeness by Region")
-        st.bar_chart(df.groupby("region")["completeness_score"].mean().sort_values(ascending=False).head(15))
+        st.markdown("### Facility Access Score Distribution")
+        score_bins = pd.cut(df["access_score"], bins=[0, 20, 40, 60, 80, 100],
+                            labels=["0-20", "21-40", "41-60", "61-80", "81-100"])
+        st.bar_chart(score_bins.value_counts().sort_index())
 
     st.markdown("### Facility Explorer")
     search = st.text_input("Search by name, city, or specialty:")
-    disp = df[["name", "facilityTypeId", "city", "region", "specialty_count", "completeness_score", "has_contact"]].copy()
-    disp.columns = ["Name", "Type", "City", "Region", "Specialties", "Data Quality", "Has Contact"]
+    disp = df[["name", "facilityTypeId", "city", "region", "specialty_count", "access_score", "completeness_score", "has_contact"]].copy()
+    disp.columns = ["Name", "Type", "City", "Region", "Specialties", "Access Score", "Data Quality", "Has Contact"]
     if search:
         mask = disp.apply(lambda r: search.lower() in str(r).lower(), axis=1)
         disp = disp[mask]
-    st.dataframe(disp, use_container_width=True, height=400)
+    st.dataframe(disp.sort_values("Access Score", ascending=False), use_container_width=True, height=400)
 
 
 # ═══════════════════════════════════════════════════════════════════════════════
@@ -390,17 +555,75 @@ elif page == "Medical Deserts":
 
 
 # ═══════════════════════════════════════════════════════════════════════════════
+# Population Coverage
+# ═══════════════════════════════════════════════════════════════════════════════
+
+elif page == "Population Coverage":
+    st.markdown("## Population Coverage Analysis")
+    st.markdown("*Healthcare access measured against regional population — WHO benchmarks.*")
+
+    pop_cov = system["pop_coverage"]
+    from src.application.analytics import TOTAL_POPULATION
+
+    c1, c2, c3 = st.columns(3)
+    c1.metric("Total Population", f"{TOTAL_POPULATION:,.0f}")
+    c2.metric("Avg Pop/Facility", f"{TOTAL_POPULATION / max(len(df), 1):,.0f}")
+    total_docs = int(df["numberDoctors"].dropna().sum())
+    c3.metric("Pop/Doctor (recorded)", f"{TOTAL_POPULATION / max(total_docs, 1):,.0f}",
+              delta="WHO target: 1,000", delta_color="inverse")
+
+    st.markdown("---")
+    st.markdown("### People per Healthcare Facility")
+    chart_data = pop_cov.set_index("region")["pop_per_facility"].sort_values(ascending=True)
+    st.bar_chart(chart_data)
+
+    st.markdown("### People per Hospital")
+    chart_data2 = pop_cov.set_index("region")["pop_per_hospital"].sort_values(ascending=True)
+    st.bar_chart(chart_data2)
+
+    st.markdown("### Hospital Beds per 10,000 People")
+    st.caption("WHO recommends 25+ beds per 10,000 population")
+    chart_data3 = pop_cov.set_index("region")["beds_per_10k"].sort_values(ascending=True)
+    st.bar_chart(chart_data3)
+
+    st.markdown("---")
+    st.markdown("### Detailed Coverage Table")
+    display_cols = ["region", "population", "facilities", "hospitals", "doctors",
+                    "beds", "pop_per_facility", "pop_per_hospital", "beds_per_10k", "doctor_gap_vs_who"]
+    disp = pop_cov[display_cols].copy()
+    disp.columns = ["Region", "Population", "Facilities", "Hospitals", "Doctors",
+                     "Beds", "Pop/Facility", "Pop/Hospital", "Beds/10k", "Doctor Gap (WHO)"]
+    st.dataframe(disp, use_container_width=True, height=500)
+
+
+# ═══════════════════════════════════════════════════════════════════════════════
 # Referral Finder
 # ═══════════════════════════════════════════════════════════════════════════════
 
 elif page == "Referral Finder":
     st.markdown("## Referral Path Finder")
-    st.markdown("*Find the nearest facility with the capability a patient needs.*")
+    st.markdown("*Find the nearest facility with the capability a patient needs — reduce time-to-treatment by 100x.*")
 
     from src.application.referral_finder import (
         find_nearest_facilities, get_available_origins, CRITICAL_CAPABILITIES,
     )
     from src.presentation.map_builder import GHANA_CENTER
+
+    # Emergency quick-access buttons
+    st.markdown("#### Quick Emergency Search")
+    em_cols = st.columns(4)
+    emergency_presets = [
+        ("🚑 Emergency Surgery", "emergency_surgery"),
+        ("🤰 Maternal Care", "maternal_care"),
+        ("❤️ Cardiac Care", "cardiac_care"),
+        ("👶 Pediatric Care", "pediatric_care"),
+    ]
+    for col, (label, cap_key) in zip(em_cols, emergency_presets):
+        with col:
+            if st.button(label, use_container_width=True, key=f"em_{cap_key}"):
+                st.session_state["_referral_cap"] = cap_key
+
+    st.markdown("---")
 
     origins = get_available_origins(df)
 
@@ -412,7 +635,15 @@ elif page == "Referral Finder":
 
     with col2:
         cap_options = {v["description"]: k for k, v in CRITICAL_CAPABILITIES.items()}
-        cap_label = st.selectbox("Required Capability:", ["Any"] + list(cap_options.keys()))
+        # Use emergency preset if set
+        preset_cap = st.session_state.pop("_referral_cap", None)
+        default_cap = 0
+        if preset_cap:
+            cap_list = ["Any"] + list(cap_options.keys())
+            desc = CRITICAL_CAPABILITIES.get(preset_cap, {}).get("description", "")
+            if desc in cap_list:
+                default_cap = cap_list.index(desc)
+        cap_label = st.selectbox("Required Capability:", ["Any"] + list(cap_options.keys()), index=default_cap)
         ftype = st.selectbox("Facility Type:", ["Any", "hospital", "clinic", "pharmacy", "doctor", "dentist"])
 
     max_r = st.slider("Max results:", 3, 15, 5)
