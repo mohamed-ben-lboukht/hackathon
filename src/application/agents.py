@@ -400,10 +400,64 @@ class HealthcareAgentSystem:
         workflow.add_node("reflection", lambda s: self_reflection_agent(s, self.llm))
 
         workflow.set_entry_point("planner")
-        workflow.add_conditional_edges("planner", lambda s: "rag", {"rag": "rag"})
-        workflow.add_edge("rag", "sql")
-        workflow.add_edge("sql", "verification")
-        workflow.add_edge("verification", "gap_analysis")
+
+        # Dynamic routing based on planner output
+        def route_after_plan(state: AgentState) -> str:
+            """Route to the right agent based on the planner's analysis."""
+            config = {}
+            for t in state.get("agent_trace", []):
+                if t["agent"] == "Planning Agent" and isinstance(t.get("output"), dict):
+                    config = t["output"]
+                    break
+            # If plan says only SQL and no RAG, go to SQL first
+            if config.get("needs_sql") and not config.get("needs_rag"):
+                return "sql"
+            # Default: RAG first (most queries benefit from semantic search)
+            return "rag"
+
+        def route_after_rag(state: AgentState) -> str:
+            """After RAG, decide if SQL is needed or skip to verification."""
+            config = {}
+            for t in state.get("agent_trace", []):
+                if t["agent"] == "Planning Agent" and isinstance(t.get("output"), dict):
+                    config = t["output"]
+                    break
+            if config.get("needs_sql", True):
+                return "sql"
+            return "verification"
+
+        def route_after_sql(state: AgentState) -> str:
+            """After SQL, decide if verification/gap analysis are needed."""
+            config = {}
+            for t in state.get("agent_trace", []):
+                if t["agent"] == "Planning Agent" and isinstance(t.get("output"), dict):
+                    config = t["output"]
+                    break
+            if config.get("needs_anomaly", False):
+                return "verification"
+            if config.get("needs_gap_analysis", False):
+                return "gap_analysis"
+            return "verification"  # always verify for quality
+
+        def route_after_verification(state: AgentState) -> str:
+            """After verification, decide if gap analysis is needed."""
+            config = {}
+            for t in state.get("agent_trace", []):
+                if t["agent"] == "Planning Agent" and isinstance(t.get("output"), dict):
+                    config = t["output"]
+                    break
+            if config.get("needs_gap_analysis", False):
+                return "gap_analysis"
+            return "synthesis"
+
+        workflow.add_conditional_edges("planner", route_after_plan,
+                                       {"rag": "rag", "sql": "sql"})
+        workflow.add_conditional_edges("rag", route_after_rag,
+                                       {"sql": "sql", "verification": "verification"})
+        workflow.add_conditional_edges("sql", route_after_sql,
+                                       {"verification": "verification", "gap_analysis": "gap_analysis"})
+        workflow.add_conditional_edges("verification", route_after_verification,
+                                       {"gap_analysis": "gap_analysis", "synthesis": "synthesis"})
         workflow.add_edge("gap_analysis", "synthesis")
         workflow.add_edge("synthesis", "reflection")
         workflow.add_edge("reflection", END)

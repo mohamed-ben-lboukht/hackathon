@@ -63,7 +63,7 @@ RULES:
 - Return ONLY valid JSON, no markdown"""
 
 
-def parse_text_with_llm(text: str, max_chars: int = 5000) -> dict:
+def parse_text_with_llm(text: str, max_chars: int = 8000) -> dict:
     """Parse free-form text using LLM to extract structured facility data."""
     from langchain_groq import ChatGroq
     from langchain_core.messages import HumanMessage, SystemMessage
@@ -74,14 +74,19 @@ def parse_text_with_llm(text: str, max_chars: int = 5000) -> dict:
         api_key=os.getenv("GROQ_API_KEY"),
     )
 
-    # Truncate if too long
+    truncated = False
+    original_len = len(text)
     if len(text) > max_chars:
         text = text[:max_chars] + "\n\n[... text truncated for processing ...]"
+        truncated = True
 
-    response = llm.invoke([
-        SystemMessage(content=IDP_EXTRACTION_PROMPT),
-        HumanMessage(content=f"Extract structured data from this document:\n\n{text}"),
-    ])
+    try:
+        response = llm.invoke([
+            SystemMessage(content=IDP_EXTRACTION_PROMPT),
+            HumanMessage(content=f"Extract structured data from this document:\n\n{text}"),
+        ])
+    except Exception as e:
+        return {"error": f"LLM extraction failed: {str(e)[:300]}", "facilities": [], "ngos": []}
 
     # Parse JSON from response
     content = response.content.strip()
@@ -103,6 +108,13 @@ def parse_text_with_llm(text: str, max_chars: int = 5000) -> dict:
                 result = {"error": "Failed to parse LLM response", "raw": content[:500]}
         else:
             result = {"error": "No JSON found in response", "raw": content[:500]}
+
+    # Add truncation warning so the UI can display it
+    if truncated:
+        result["truncation_warning"] = (
+            f"Document was {original_len:,} characters — only the first {max_chars:,} "
+            f"were processed. Upload a smaller document or split into parts for full extraction."
+        )
 
     return result
 
