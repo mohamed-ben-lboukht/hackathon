@@ -145,21 +145,30 @@ def create_query_result_map(map_data: list[dict]) -> folium.Map:
         return folium.Map(location=GHANA_CENTER, zoom_start=7, tiles="CartoDB positron")
 
     import math
-    valid = [d for d in map_data if d.get("lat") and d.get("lon")
-             and not (isinstance(d["lat"], float) and math.isnan(d["lat"]))
-             and not (isinstance(d["lon"], float) and math.isnan(d["lon"]))]
-    lats = [d["lat"] for d in valid]
-    lons = [d["lon"] for d in valid]
-    center = [sum(lats) / len(lats), sum(lons) / len(lons)] if lats else GHANA_CENTER
+
+    def _valid_coord(v):
+        if v is None:
+            return False
+        try:
+            f = float(v)
+            return not math.isnan(f) and not math.isinf(f)
+        except (TypeError, ValueError):
+            return False
+
+    valid = [d for d in map_data if _valid_coord(d.get("lat")) and _valid_coord(d.get("lon"))]
+    if not valid:
+        return folium.Map(location=GHANA_CENTER, zoom_start=7, tiles="CartoDB positron")
+
+    lats = [float(d["lat"]) for d in valid]
+    lons = [float(d["lon"]) for d in valid]
+    center = [sum(lats) / len(lats), sum(lons) / len(lons)]
 
     m = folium.Map(location=center, zoom_start=8, tiles="CartoDB positron")
-    for d in map_data:
-        if not d.get("lat") or not d.get("lon"):
-            continue
+    for d in valid:
         ft = str(d.get("type", "unknown")).lower()
         color = COLORS.get(ft, "#95a5a6")
         folium.Marker(
-            location=[d["lat"], d["lon"]],
+            location=[float(d["lat"]), float(d["lon"])],
             popup=f"<b>{d['name']}</b><br>{d.get('city','')}, {d.get('region','')}",
             tooltip=d["name"],
             icon=folium.Icon(color=_fc(color), icon=ICONS.get(ft, "info-sign"), prefix="glyphicon"),

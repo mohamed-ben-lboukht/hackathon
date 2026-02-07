@@ -465,6 +465,45 @@ elif page == "AI Assistant":
                             unsafe_allow_html=True,
                         )
 
+    # ── Quick-reply for casual / non-data messages ─────────────────────────
+    import re as _re
+
+    def _is_casual(q: str) -> str | None:
+        """Return a quick reply for greetings / identity / off-topic, or None if it's a real query."""
+        q_low = q.strip().lower().rstrip("?!. ")
+        greetings = {"hi", "hello", "hey", "bonjour", "salut", "yo", "hola",
+                     "good morning", "good afternoon", "good evening", "salam"}
+        if q_low in greetings or _re.match(r"^(hi|hello|hey|yo)[\s!.,]*$", q_low):
+            return (
+                "Hello! I'm the **Virtue Foundation Healthcare Intelligence Assistant**. "
+                "I can help you explore healthcare facilities across Ghana — search by region, "
+                "specialty, or capability, detect medical deserts, find referral paths, and more.\n\n"
+                "Try asking something like:\n"
+                "- *Where can I find cardiac care in Northern Ghana?*\n"
+                "- *Which hospitals have surgical capabilities?*\n"
+                "- *Show me medical deserts and underserved regions*"
+            )
+        identity = {"who are you", "what are you", "what is this", "what do you do",
+                    "tell me about yourself", "introduce yourself", "what can you do",
+                    "how do you work", "help", "what is this app"}
+        if q_low in identity or any(q_low.startswith(p) for p in ["who are", "what are", "what can"]):
+            return (
+                "I'm the **Virtue Foundation Healthcare Intelligence Agent** — an AI system built "
+                "to analyze healthcare infrastructure in Ghana.\n\n"
+                "**What I can do:**\n"
+                "- Search **797 healthcare facilities** across 16 regions using semantic + SQL queries\n"
+                "- Detect **medical deserts** — regions with dangerously low healthcare access\n"
+                "- Flag **data anomalies** — suspicious claims and missing information\n"
+                "- Find the **nearest facility** for a patient's needs (referral pathfinder)\n"
+                "- Parse **new documents** and extract structured facility data\n\n"
+                "I use a 7-agent AI pipeline (Planner, RAG, SQL, Verifier, Gap Analyst, Synthesizer, Reflector) "
+                "and cite every source with row-level references. Ask me anything about healthcare in Ghana!"
+            )
+        thanks = {"thank", "thanks", "merci", "ty", "thx", "thank you", "great", "awesome", "cool", "nice", "good job", "well done"}
+        if q_low in thanks or q_low.startswith("thank"):
+            return "You're welcome! Feel free to ask another question about healthcare facilities in Ghana."
+        return None
+
     pending = st.session_state.pop("pending_query", None)
     user_input = st.chat_input("Ask about healthcare facilities in Ghana...")
     query = pending or user_input
@@ -474,111 +513,132 @@ elif page == "AI Assistant":
         with st.chat_message("user"):
             st.markdown(query)
 
-        with st.chat_message("assistant"):
-            with st.spinner(""):
-                # Show animated pipeline while processing
-                pipeline_anim = st.empty()
-                pipeline_anim.markdown(
-                    '<div style="display:flex;justify-content:center;gap:6px;margin:8px 0;">'
-                    + "".join([
-                        f'<div style="background:rgba(46,134,193,0.1);border:1px solid rgba(46,134,193,0.3);'
-                        f'border-radius:8px;padding:6px 10px;text-align:center;min-width:70px;'
-                        f'animation:pulse 1.5s ease-in-out {i*0.2}s infinite;">'
-                        f'<span style="font-size:1.1rem;">{icon}</span>'
-                        f'<div style="color:#5dade2;font-size:0.65rem;font-weight:600;">{name}</div></div>'
-                        for i, (icon, name) in enumerate([
-                            ("🎯", "Plan"), ("🔍", "RAG"), ("💾", "SQL"),
-                            ("✅", "Verify"), ("📊", "Gaps"), ("🧠", "Synth"), ("🔄", "Reflect"),
+        # Check for casual messages first
+        quick_reply = _is_casual(query)
+
+        if quick_reply:
+            # Instant response — no agent pipeline needed
+            with st.chat_message("assistant"):
+                st.markdown(quick_reply)
+            st.session_state.messages.append({
+                "role": "assistant", "content": quick_reply,
+                "citations": [], "trace": [],
+            })
+        else:
+            # Full agent pipeline for real healthcare queries
+            with st.chat_message("assistant"):
+                with st.spinner(""):
+                    pipeline_anim = st.empty()
+                    pipeline_anim.markdown(
+                        '<div style="display:flex;justify-content:center;gap:6px;margin:8px 0;">'
+                        + "".join([
+                            f'<div style="background:rgba(46,134,193,0.1);border:1px solid rgba(46,134,193,0.3);'
+                            f'border-radius:8px;padding:6px 10px;text-align:center;min-width:70px;'
+                            f'animation:pulse 1.5s ease-in-out {i*0.2}s infinite;">'
+                            f'<span style="font-size:1.1rem;">{icon}</span>'
+                            f'<div style="color:#5dade2;font-size:0.65rem;font-weight:600;">{name}</div></div>'
+                            for i, (icon, name) in enumerate([
+                                ("🎯", "Plan"), ("🔍", "RAG"), ("💾", "SQL"),
+                                ("✅", "Verify"), ("📊", "Gaps"), ("🧠", "Synth"), ("🔄", "Reflect"),
+                            ])
                         ])
-                    ])
-                    + '</div><style>@keyframes pulse{0%,100%{opacity:0.4;transform:scale(0.95)}50%{opacity:1;transform:scale(1.05)}}</style>',
+                        + '</div><style>@keyframes pulse{0%,100%{opacity:0.4;transform:scale(0.95)}50%{opacity:1;transform:scale(1.05)}}</style>',
+                        unsafe_allow_html=True,
+                    )
+                    agent_system = get_agent_system()
+                    result = agent_system.run(query, conversation_history=st.session_state.conversation_history)
+                    pipeline_anim.empty()
+
+                response_text = result.get("final_response", "")
+
+                # Handle empty or useless responses gracefully
+                if not response_text or len(response_text.strip()) < 15:
+                    response_text = (
+                        "I'm sorry, I couldn't find enough information to answer that question well. "
+                        "This could mean the data doesn't cover that topic, or the question might need rephrasing.\n\n"
+                        "**Try asking about:**\n"
+                        "- Specific facilities, regions, or specialties in Ghana\n"
+                        "- Medical deserts and underserved regions\n"
+                        "- Equipment, capabilities, or surgical services\n"
+                        "- Data anomalies and quality issues"
+                    )
+
+                st.markdown(response_text)
+
+                # Store in conversation memory
+                st.session_state.conversation_history.append({
+                    "query": query,
+                    "response": response_text[:500],
+                })
+                if len(st.session_state.conversation_history) > 10:
+                    st.session_state.conversation_history = st.session_state.conversation_history[-10:]
+
+                # Confidence score
+                from src.application.analytics import compute_confidence_score, suggest_followups
+                confidence = compute_confidence_score(result)
+                conf_color = "#27ae60" if confidence["overall"] >= 70 else "#e67e22" if confidence["overall"] >= 40 else "#e74c3c"
+                st.markdown(
+                    f'<div style="display:flex;gap:12px;margin:8px 0;align-items:center;">'
+                    f'<span style="background:{conf_color};color:#fff;padding:3px 10px;border-radius:12px;font-size:0.8rem;font-weight:600;">'
+                    f'Confidence: {confidence["overall"]:.0f}%</span>'
+                    f'<span style="color:#888;font-size:0.78rem;">'
+                    f'Retrieval: {confidence["retrieval_confidence"]:.0f}% &middot; '
+                    f'SQL: {confidence["structured_data_confidence"]}% &middot; '
+                    f'Sources: {confidence["source_coverage"]}%</span></div>',
                     unsafe_allow_html=True,
                 )
-                agent_system = get_agent_system()
-                result = agent_system.run(query, conversation_history=st.session_state.conversation_history)
-                pipeline_anim.empty()
 
-            response_text = result.get("final_response", "Could not generate a response.")
-            st.markdown(response_text)
+                citations = result.get("citations", [])
+                if citations:
+                    with st.expander(f"Citations & Data Sources ({len(citations)})", expanded=False):
+                        for c in citations:
+                            if isinstance(c.get("relevance_score"), float):
+                                st.markdown(f"- **{c['source']}**: {c['facility']} ({c.get('location','')}) — Score: {c['relevance_score']:.2f}")
+                            else:
+                                st.markdown(f"- **{c['source']}**: {c['facility']} — {c.get('type','')} [{c.get('severity','')}]")
 
-            # Store in conversation memory
-            st.session_state.conversation_history.append({
-                "query": query,
-                "response": response_text[:500],
+                trace = result.get("agent_trace", [])
+                if trace:
+                    total_ms = sum(s["duration_ms"] for s in trace)
+                    with st.expander(f"Agent Reasoning Chain ({len(trace)} steps, {total_ms}ms total)", expanded=False):
+                        for i, step in enumerate(trace):
+                            pct = step["duration_ms"] / max(total_ms, 1) * 100
+                            agent_icon = {"Planning Agent": "🎯", "RAG Search Agent": "🔍",
+                                          "SQL Query Agent": "💾", "Verification Agent": "✅",
+                                          "Gap Analysis Agent": "📊", "Synthesis Agent": "🧠"}.get(step["agent"], "⚙️")
+                            st.markdown(
+                                f'<div class="agent-step">'
+                                f'{agent_icon} <b>Step {i+1}: {step["agent"]}</b> '
+                                f'<span>({step["duration_ms"]}ms)</span>'
+                                f'<div style="background:rgba(46,134,193,0.15);border-radius:3px;height:4px;margin:4px 0;">'
+                                f'<div style="background:#2e86c1;border-radius:3px;height:4px;width:{pct}%;"></div></div>'
+                                f'<b>Output:</b> {str(step["output"])[:300]}<br>'
+                                f'<b>Data:</b> {str(step.get("data_used","N/A"))[:250]}</div>',
+                                unsafe_allow_html=True,
+                            )
+
+                # Follow-up suggestions
+                followups = suggest_followups(query, result)
+                if followups:
+                    st.markdown("<div style='margin-top:12px;'><b style='color:#888;font-size:0.85rem;'>Suggested follow-ups:</b></div>", unsafe_allow_html=True)
+                    cols = st.columns(min(len(followups), 2))
+                    for idx, fq in enumerate(followups):
+                        with cols[idx % 2]:
+                            if st.button(f"→ {fq}", key=f"followup_{hash(fq)}_{hash(query)}", use_container_width=True):
+                                st.session_state["pending_query"] = fq
+                                st.rerun()
+
+                map_data = result.get("map_data", [])
+                if map_data:
+                    with st.expander("Map of Relevant Facilities", expanded=False):
+                        from src.presentation.map_builder import create_query_result_map
+                        rm = create_query_result_map(map_data)
+                        st.components.v1.html(rm._repr_html_(), height=400)
+
+            st.session_state.messages.append({
+                "role": "assistant", "content": response_text,
+                "citations": citations, "trace": trace,
             })
-            # Keep last 10 exchanges
-            if len(st.session_state.conversation_history) > 10:
-                st.session_state.conversation_history = st.session_state.conversation_history[-10:]
-
-            # Confidence score
-            from src.application.analytics import compute_confidence_score, suggest_followups
-            confidence = compute_confidence_score(result)
-            conf_color = "#27ae60" if confidence["overall"] >= 70 else "#e67e22" if confidence["overall"] >= 40 else "#e74c3c"
-            st.markdown(
-                f'<div style="display:flex;gap:12px;margin:8px 0;align-items:center;">'
-                f'<span style="background:{conf_color};color:#fff;padding:3px 10px;border-radius:12px;font-size:0.8rem;font-weight:600;">'
-                f'Confidence: {confidence["overall"]:.0f}%</span>'
-                f'<span style="color:#888;font-size:0.78rem;">'
-                f'Retrieval: {confidence["retrieval_confidence"]:.0f}% &middot; '
-                f'SQL: {confidence["structured_data_confidence"]}% &middot; '
-                f'Sources: {confidence["source_coverage"]}%</span></div>',
-                unsafe_allow_html=True,
-            )
-
-            citations = result.get("citations", [])
-            if citations:
-                with st.expander(f"Citations & Data Sources ({len(citations)})", expanded=False):
-                    for c in citations:
-                        if isinstance(c.get("relevance_score"), float):
-                            st.markdown(f"- **{c['source']}**: {c['facility']} ({c.get('location','')}) — Score: {c['relevance_score']:.2f}")
-                        else:
-                            st.markdown(f"- **{c['source']}**: {c['facility']} — {c.get('type','')} [{c.get('severity','')}]")
-
-            trace = result.get("agent_trace", [])
-            if trace:
-                total_ms = sum(s["duration_ms"] for s in trace)
-                with st.expander(f"Agent Reasoning Chain ({len(trace)} steps, {total_ms}ms total)", expanded=False):
-                    # Timeline visualization
-                    for i, step in enumerate(trace):
-                        pct = step["duration_ms"] / max(total_ms, 1) * 100
-                        agent_icon = {"Planning Agent": "🎯", "RAG Search Agent": "🔍",
-                                      "SQL Query Agent": "💾", "Verification Agent": "✅",
-                                      "Gap Analysis Agent": "📊", "Synthesis Agent": "🧠"}.get(step["agent"], "⚙️")
-                        st.markdown(
-                            f'<div class="agent-step">'
-                            f'{agent_icon} <b>Step {i+1}: {step["agent"]}</b> '
-                            f'<span>({step["duration_ms"]}ms)</span>'
-                            f'<div style="background:rgba(46,134,193,0.15);border-radius:3px;height:4px;margin:4px 0;">'
-                            f'<div style="background:#2e86c1;border-radius:3px;height:4px;width:{pct}%;"></div></div>'
-                            f'<b>Output:</b> {str(step["output"])[:300]}<br>'
-                            f'<b>Data:</b> {str(step.get("data_used","N/A"))[:250]}</div>',
-                            unsafe_allow_html=True,
-                        )
-
-            # Follow-up suggestions
-            followups = suggest_followups(query, result)
-            if followups:
-                st.markdown("<div style='margin-top:12px;'><b style='color:#888;font-size:0.85rem;'>Suggested follow-ups:</b></div>", unsafe_allow_html=True)
-                cols = st.columns(min(len(followups), 2))
-                for idx, fq in enumerate(followups):
-                    with cols[idx % 2]:
-                        if st.button(f"→ {fq}", key=f"followup_{hash(fq)}_{hash(query)}", use_container_width=True):
-                            st.session_state["pending_query"] = fq
-                            st.rerun()
-
-            map_data = result.get("map_data", [])
-            map_html = None
-            if map_data:
-                with st.expander("Map of Relevant Facilities", expanded=False):
-                    from src.presentation.map_builder import create_query_result_map
-                    rm = create_query_result_map(map_data)
-                    map_html = rm._repr_html_()
-                    st.components.v1.html(map_html, height=400)
-
-        st.session_state.messages.append({
-            "role": "assistant", "content": response_text,
-            "citations": citations, "trace": trace,
-        })
 
 
 # ═══════════════════════════════════════════════════════════════════════════════
@@ -714,12 +774,12 @@ elif page == "Map & Analysis":
             st.pydeck_chart(pdk.Deck(layers=layers, initial_view_state=view,
                                       map_style="mapbox://styles/mapbox/dark-v11",
                                       tooltip={"text": "{name}\n{facilityTypeId} — {region}\nAccess Score: {access_score}"}),
-                            use_container_width=True, height=550)
+                            use_container_width=True, height=700)
         else:
             from src.presentation.map_builder import create_facility_map
             from streamlit_folium import st_folium
             m = create_facility_map(df, desert_df)
-            st_folium(m, width=900, height=550, returned_objects=[])
+            st_folium(m, use_container_width=True, height=700, returned_objects=[])
 
     # ── Tab: Dashboard ───────────────────────────────────────────────────────
     with analysis_tab[1]:
