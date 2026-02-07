@@ -1,15 +1,21 @@
 """
 Infrastructure — Data Loading & Processing Pipeline.
 Loads CSV, parses JSON fields, geocodes facilities, computes derived fields.
+Includes persistent disk caching so data is processed only once.
 """
 
 import json
 import os
+import hashlib
+import pickle
 import pandas as pd
 import numpy as np
 from typing import Optional
 
 from src.infrastructure.geocoding import geocode_facility, normalize_region
+
+CACHE_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(__file__))), ".cache")
+os.makedirs(CACHE_DIR, exist_ok=True)
 
 
 def safe_json_parse(val) -> list:
@@ -84,9 +90,16 @@ def build_facility_text(row: pd.Series) -> str:
     return "\n".join(parts)
 
 
-def load_and_process_data(csv_path: str = None) -> pd.DataFrame:
+def _cache_key(csv_path: str) -> str:
+    """Generate a cache key based on CSV file content hash."""
+    with open(csv_path, "rb") as f:
+        return hashlib.md5(f.read()).hexdigest()[:12]
+
+
+def load_and_process_data(csv_path: str = None, force_reload: bool = False) -> pd.DataFrame:
     """
     Main entry point: load the Ghana dataset, parse, geocode, enrich.
+    Uses persistent disk cache — only processes data on first run.
     Returns a fully processed DataFrame.
     """
     if csv_path is None:
@@ -95,6 +108,16 @@ def load_and_process_data(csv_path: str = None) -> pd.DataFrame:
             "datasets",
             "Virtue Foundation Ghana v0.3 - Sheet1.csv",
         )
+
+    # Check disk cache
+    cache_file = os.path.join(CACHE_DIR, f"processed_df_{_cache_key(csv_path)}.pkl")
+    if not force_reload and os.path.exists(cache_file):
+        try:
+            df = pd.read_pickle(cache_file)
+            print(f"[DataLoader] Loaded {len(df)} facilities from cache (instant)")
+            return df
+        except Exception:
+            pass  # Corrupted cache, reprocess
 
     df = pd.read_csv(csv_path)
 
@@ -140,6 +163,8 @@ def load_and_process_data(csv_path: str = None) -> pd.DataFrame:
     df["city"] = df["address_city"].fillna("Unknown").str.strip().str.title()
     df["facilityTypeId"] = df["facilityTypeId"].replace({"farmacy": "pharmacy"})
 
-    print(f"[DataLoader] Loaded {len(df)} unique facilities")
+    # Save to disk cache
+    df.to_pickle(cache_file)
+    print(f"[DataLoader] Processed {len(df)} unique facilities (cached to disk)")
     print(f"  Geocoded: {df['latitude'].notna().sum()} | With specialties: {(df['specialty_count'] > 0).sum()}")
     return df
