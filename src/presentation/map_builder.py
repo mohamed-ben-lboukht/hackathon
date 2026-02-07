@@ -119,18 +119,22 @@ def create_facility_map(df: pd.DataFrame, desert_df=None) -> folium.Map:
     plugins.Fullscreen().add_to(m)
     plugins.MiniMap(toggle_display=True).add_to(m)
 
-    legend = """<div style="position:fixed;bottom:50px;left:50px;width:200px;background:#fff;
-        border:2px solid grey;z-index:9999;padding:10px;font-size:13px;border-radius:5px;
-        box-shadow:0 2px 6px rgba(0,0,0,0.3);">
-        <b>Legend</b><br>
-        <i style="background:#e74c3c;width:12px;height:12px;display:inline-block;border-radius:50%;margin-right:5px;"></i> Hospital<br>
-        <i style="background:#3498db;width:12px;height:12px;display:inline-block;border-radius:50%;margin-right:5px;"></i> Clinic<br>
-        <i style="background:#2ecc71;width:12px;height:12px;display:inline-block;border-radius:50%;margin-right:5px;"></i> Pharmacy<br>
-        <hr style="margin:4px 0;"><b>Desert Severity</b><br>
-        <i style="background:#e74c3c;width:12px;height:12px;display:inline-block;border-radius:50%;margin-right:5px;"></i> Critical (70+)<br>
-        <i style="background:#e67e22;width:12px;height:12px;display:inline-block;border-radius:50%;margin-right:5px;"></i> High (50-69)<br>
-        <i style="background:#f1c40f;width:12px;height:12px;display:inline-block;border-radius:50%;margin-right:5px;"></i> Moderate (30-49)<br>
-        <i style="background:#27ae60;width:12px;height:12px;display:inline-block;border-radius:50%;margin-right:5px;"></i> Low (<30)<br></div>"""
+    dot = lambda c: f'<i style="background:{c};width:10px;height:10px;display:inline-block;border-radius:50%;margin-right:6px;"></i>'
+    legend = f"""<div style="position:fixed;bottom:50px;left:50px;width:190px;background:rgba(30,30,40,0.92);
+        border:1px solid rgba(255,255,255,0.15);z-index:9999;padding:12px 14px;font-size:12px;
+        border-radius:8px;box-shadow:0 4px 12px rgba(0,0,0,0.4);color:#e0e0e0;line-height:1.8;">
+        <b style="color:#fff;font-size:13px;">Legend</b><br>
+        {dot('#e74c3c')} Hospital<br>
+        {dot('#3498db')} Clinic<br>
+        {dot('#2ecc71')} Pharmacy<br>
+        {dot('#9b59b6')} Doctor<br>
+        {dot('#f39c12')} Dentist<br>
+        <hr style="margin:5px 0;border-color:rgba(255,255,255,0.15);">
+        <b style="color:#fff;font-size:13px;">Desert Severity</b><br>
+        {dot('#e74c3c')} Critical (70+)<br>
+        {dot('#e67e22')} High (50-69)<br>
+        {dot('#f1c40f')} Moderate (30-49)<br>
+        {dot('#27ae60')} Low (&lt;30)<br></div>"""
     m.get_root().html.add_child(folium.Element(legend))
     return m
 

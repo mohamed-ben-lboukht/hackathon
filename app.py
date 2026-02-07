@@ -33,16 +33,19 @@ st.markdown("""
     .hero-header h1 { margin: 0; font-size: 1.85rem; font-weight: 700; }
     .hero-header p  { margin: 0.5rem 0 0 0; opacity: 0.92; font-size: 1.05rem; }
     .metric-card {
-        background: white; border: 1px solid #e0e0e0; border-radius: 10px;
-        padding: 1.1rem; text-align: center; box-shadow: 0 2px 6px rgba(0,0,0,0.06);
+        background: rgba(46,134,193,0.12); border: 1px solid rgba(46,134,193,0.3);
+        border-radius: 10px; padding: 1.1rem; text-align: center;
+        box-shadow: 0 2px 6px rgba(0,0,0,0.15);
     }
-    .metric-card h3 { margin: 0; font-size: 1.7rem; color: #1a5276; }
-    .metric-card p  { margin: 0.3rem 0 0 0; color: #666; font-size: 0.85rem; }
+    .metric-card h3 { margin: 0; font-size: 1.7rem; color: #5dade2; }
+    .metric-card p  { margin: 0.3rem 0 0 0; color: #aaa; font-size: 0.85rem; }
     .agent-step {
-        background: #f0f7ff; border-left: 3px solid #2e86c1;
-        padding: 0.6rem 0.9rem; margin: 0.4rem 0; border-radius: 0 6px 6px 0; font-size: 0.88rem;
+        background: rgba(46,134,193,0.08); border-left: 3px solid #2e86c1;
+        padding: 0.7rem 1rem; margin: 0.5rem 0; border-radius: 0 6px 6px 0;
+        font-size: 0.88rem; color: #ddd;
     }
-    /* Removed: theme-incompatible hard-coded light backgrounds */
+    .agent-step b { color: #5dade2; }
+    .agent-step span { color: #999; }
 </style>
 """, unsafe_allow_html=True)
 
@@ -154,11 +157,13 @@ if page == "AI Assistant":
                         st.markdown(f"- **{c.get('source','')}**: {c.get('facility','')} ({c.get('location','')})")
             if msg.get("trace"):
                 with st.expander("Agent Reasoning Trace"):
-                    for step in msg["trace"]:
+                    for i, step in enumerate(msg["trace"]):
                         st.markdown(
-                            f'<div class="agent-step"><b>{step["agent"]}</b> ({step["duration_ms"]}ms)<br>'
-                            f'Input: {str(step["input"])[:200]}<br>Output: {str(step["output"])[:200]}<br>'
-                            f'Data: {str(step.get("data_used",""))[:200]}</div>',
+                            f'<div class="agent-step"><b>Step {i+1}: {step["agent"]}</b> '
+                            f'<span>({step["duration_ms"]}ms)</span><br>'
+                            f'<b>Input:</b> {str(step["input"])[:250]}<br>'
+                            f'<b>Output:</b> {str(step["output"])[:250]}<br>'
+                            f'<b>Data:</b> {str(step.get("data_used","N/A"))[:250]}</div>',
                             unsafe_allow_html=True,
                         )
 
@@ -194,7 +199,7 @@ if page == "AI Assistant":
                     for i, step in enumerate(trace):
                         st.markdown(
                             f'<div class="agent-step"><b>Step {i+1}: {step["agent"]}</b> '
-                            f'<span style="color:#888;">({step["duration_ms"]}ms)</span><br>'
+                            f'<span>({step["duration_ms"]}ms)</span><br>'
                             f'<b>Input:</b> {str(step["input"])[:300]}<br>'
                             f'<b>Output:</b> {str(step["output"])[:300]}<br>'
                             f'<b>Data Sources:</b> {str(step.get("data_used","N/A"))[:300]}</div>',
