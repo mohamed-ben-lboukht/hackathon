@@ -37,6 +37,8 @@ class AgentState(TypedDict):
     agent_trace: list[dict]
     final_response: str
     map_data: Optional[list[dict]]
+    conversation_history: Optional[list[dict]]
+    reflection_pass: Optional[int]
 
 
 # ── LLM ───────────────────────────────────────────────────────────────────────
@@ -242,10 +244,24 @@ def synthesis_agent(state: AgentState, llm=None) -> dict:
     if len(context) > MAX_CONTEXT_CHARS:
         context = context[:MAX_CONTEXT_CHARS] + "\n... (truncated for brevity)"
 
+    # Include conversation history for multi-turn context
+    conversation_ctx = ""
+    history = state.get("conversation_history") or []
+    if history:
+        recent = history[-3:]  # Last 3 exchanges
+        conv_parts = []
+        for h in recent:
+            conv_parts.append(f"Previous Q: {h.get('query', '')[:100]}")
+            conv_parts.append(f"Previous A: {h.get('response', '')[:200]}")
+        conversation_ctx = "\n\n=== CONVERSATION CONTEXT ===\n" + "\n".join(conv_parts) + "\n"
+        # Trim context if needed to fit budget
+        if len(context) + len(conversation_ctx) > MAX_CONTEXT_CHARS:
+            conversation_ctx = conversation_ctx[:800] + "\n... (history truncated)"
+
     try:
         response = llm.invoke([
             SystemMessage(content=SYNTHESIS_AGENT_PROMPT),
-            HumanMessage(content=f"User Question: {state['query']}\n\nAgent Findings:\n{context}\n\nSynthesize with citations.")
+            HumanMessage(content=f"User Question: {state['query']}\n{conversation_ctx}\nAgent Findings:\n{context}\n\nSynthesize with citations.")
         ])
     except Exception as e:
         # Graceful fallback on rate limit or other errors
@@ -306,6 +322,59 @@ def synthesis_agent(state: AgentState, llm=None) -> dict:
     }
 
 
+def self_reflection_agent(state: AgentState, llm=None) -> dict:
+    """Self-reflection: check if the synthesis adequately answers the query.
+    If confidence is low, flag for the user instead of silently returning bad output."""
+    t0 = time.time()
+    response = state.get("final_response", "")
+    query = state.get("query", "")
+    pass_num = (state.get("reflection_pass") or 0) + 1
+
+    # Quick heuristics — don't burn LLM calls on obvious cases
+    word_count = len(response.split())
+    has_citations = "[Row" in response
+    has_substance = word_count > 30
+
+    issues = []
+    if word_count < 20:
+        issues.append("Response too short")
+    if not has_citations and len(state.get("rag_results", [])) > 0:
+        issues.append("No citations despite having search results")
+    if "error" in response.lower() or "rate limit" in response.lower():
+        issues.append("Response contains error text")
+
+    quality_score = 100
+    if not has_substance:
+        quality_score -= 40
+    if not has_citations:
+        quality_score -= 20
+    if issues:
+        quality_score -= len(issues) * 15
+
+    # Add reflection metadata to trace
+    trace = {
+        "agent": "Self-Reflection Agent",
+        "input": f"Checking response quality (pass {pass_num})",
+        "output": f"Quality: {quality_score}/100, Issues: {issues if issues else 'None'}",
+        "duration_ms": round((time.time() - t0) * 1000),
+        "data_used": f"Response word count: {word_count}, Citations: {has_citations}"
+    }
+
+    # Append quality note if issues found
+    updated_response = response
+    if issues and quality_score < 50:
+        updated_response += (
+            f"\n\n---\n*Note: This response may be incomplete "
+            f"({', '.join(issues)}). Try rephrasing your question for better results.*"
+        )
+
+    return {
+        "final_response": updated_response,
+        "reflection_pass": pass_num,
+        "agent_trace": state.get("agent_trace", []) + [trace],
+    }
+
+
 # ── Orchestrator ───────────────────────────────────────────────────────────────
 
 class HealthcareAgentSystem:
@@ -328,6 +397,7 @@ class HealthcareAgentSystem:
         workflow.add_node("verification", lambda s: verification_agent(s, self.anomalies, self.llm))
         workflow.add_node("gap_analysis", lambda s: gap_analysis_agent(s, self.desert_df, self.gaps, self.llm))
         workflow.add_node("synthesis", lambda s: synthesis_agent(s, self.llm))
+        workflow.add_node("reflection", lambda s: self_reflection_agent(s, self.llm))
 
         workflow.set_entry_point("planner")
         workflow.add_conditional_edges("planner", lambda s: "rag", {"rag": "rag"})
@@ -335,16 +405,19 @@ class HealthcareAgentSystem:
         workflow.add_edge("sql", "verification")
         workflow.add_edge("verification", "gap_analysis")
         workflow.add_edge("gap_analysis", "synthesis")
-        workflow.add_edge("synthesis", END)
+        workflow.add_edge("synthesis", "reflection")
+        workflow.add_edge("reflection", END)
         return workflow.compile()
 
-    def run(self, query: str) -> dict:
-        """Run the full agent pipeline on a query."""
+    def run(self, query: str, conversation_history: list = None) -> dict:
+        """Run the full agent pipeline on a query with optional conversation context."""
         initial = {
             "query": query, "plan": [], "rag_results": [], "sql_results": [],
             "anomaly_results": [], "gap_results": {}, "desert_scores": [],
             "synthesis": "", "citations": [], "agent_trace": [],
             "final_response": "", "map_data": None,
+            "conversation_history": conversation_history or [],
+            "reflection_pass": 0,
         }
 
         with mlflow.start_run(run_name=f"query_{hash(query) % 10000}", nested=True):
