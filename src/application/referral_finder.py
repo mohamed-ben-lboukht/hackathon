@@ -89,10 +89,13 @@ def find_nearest_facilities(
 
     results = []
     for _, row in geocoded.iterrows():
+        ftype = row.get("facilityTypeId", "unknown")
+        if not isinstance(ftype, str) or ftype != ftype:  # catches NaN
+            ftype = "unknown"
         results.append({
             "name": row["name"],
             "pk_unique_id": row.get("pk_unique_id"),
-            "facility_type": row.get("facilityTypeId", "unknown"),
+            "facility_type": ftype,
             "city": row.get("city", "Unknown"),
             "region": row.get("region", "Unknown"),
             "latitude": row["latitude"],
