@@ -746,7 +746,7 @@ elif page == "Document Parser":
 elif page == "Map & Analysis":
     analysis_tab = st.tabs([
         "3D Map", "Dashboard", "Medical Deserts",
-        "Anomalies", "Referral Finder", "Evaluation",
+        "Anomalies", "Referral Finder",
     ])
 
     # ── Tab: 3D Map ──────────────────────────────────────────────────────────
@@ -909,40 +909,19 @@ elif page == "Map & Analysis":
                 max_results=5)
             if results:
                 for i, r in enumerate(results):
+                    dist = r["distance_km"]
+                    dist_color = "#27ae60" if dist < 30 else "#e67e22" if dist < 100 else "#e74c3c"
                     st.markdown(
-                        f'<div style="border-left:3px solid #2e86c1;padding:0.6rem 1rem;margin:0.3rem 0;'
+                        f'<div style="border-left:3px solid {dist_color};padding:0.6rem 1rem;margin:0.3rem 0;'
                         f'background:rgba(46,134,193,0.06);border-radius:0 6px 6px 0;">'
-                        f'<b style="color:#5dade2;">#{i+1} {r["name"]}</b> — {r["type"]}<br>'
+                        f'<b style="color:#5dade2;">#{i+1} {r["name"]}</b> — {r.get("facility_type","unknown")}<br>'
                         f'<span style="color:#ccc;">{r["city"]}, {r["region"]} · '
-                        f'{r["distance_km"]:.1f} km · {r["travel_estimate"]}</span></div>',
+                        f'<b style="color:{dist_color};">{dist:.1f} km</b> · '
+                        f'{r.get("travel_time_estimate","N/A")}</span></div>',
                         unsafe_allow_html=True)
             else:
                 st.warning("No facilities found matching your criteria.")
 
-
-    # ── Tab: Evaluation ──────────────────────────────────────────────────────
-    with analysis_tab[5]:
-        from src.application.evaluation import TEST_QUERIES, run_retrieval_evaluation
-        st.caption("Tests semantic search (RAG) precision — no LLM calls, runs instantly.")
-        if st.button("Run Retrieval Evaluation", type="primary", use_container_width=True, key="eval_btn"):
-            with st.spinner("Evaluating..."):
-                eval_result = run_retrieval_evaluation(system["vector_store"])
-            summary = eval_result["summary"]
-            c1, c2, c3 = st.columns(3)
-            c1.metric("Avg Precision", f"{summary['avg_precision']:.0%}")
-            c2.metric("Avg Similarity", f"{summary['avg_similarity']:.3f}")
-            c3.metric("Above 80%", f"{summary['tests_above_80pct']}/{summary['total_tests']}")
-            for r in eval_result["results"]:
-                pct = r["precision"]
-                bar_color = "#27ae60" if pct >= 0.7 else "#e67e22" if pct >= 0.4 else "#e74c3c"
-                st.markdown(
-                    f'<div style="margin:4px 0;">'
-                    f'<b style="color:#ccc;">[{r["test_id"]}]</b> {r["query"]}<br>'
-                    f'<div style="display:flex;align-items:center;gap:8px;">'
-                    f'<div style="flex:1;background:rgba(255,255,255,0.05);border-radius:4px;height:8px;">'
-                    f'<div style="background:{bar_color};border-radius:4px;height:8px;width:{pct*100}%;"></div></div>'
-                    f'<span style="color:{bar_color};font-weight:600;min-width:40px;">{pct:.0%}</span></div></div>',
-                    unsafe_allow_html=True)
 
 
 # ═══════════════════════════════════════════════════════════════════════════════
