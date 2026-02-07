@@ -24,43 +24,104 @@ st.set_page_config(
 # ── CSS ────────────────────────────────────────────────────────────────────────
 st.markdown("""
 <style>
-    .main .block-container { padding-top: 1.5rem; max-width: 1200px; }
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+    .main .block-container { padding-top: 1.2rem; max-width: 1250px; }
+    * { font-family: 'Inter', sans-serif; }
+
+    /* ── Animated Hero ────────────────────────────────── */
     .hero-header {
-        background: linear-gradient(135deg, #0d2137 0%, #1a5276 35%, #2e86c1 70%, #48c9b0 100%);
-        color: white; padding: 1.8rem 2rem; border-radius: 12px;
-        margin-bottom: 1.5rem; box-shadow: 0 6px 20px rgba(0,0,0,0.25);
-        border: 1px solid rgba(255,255,255,0.08);
+        background: linear-gradient(-45deg, #0d2137, #1a5276, #2e86c1, #1abc9c, #0d2137);
+        background-size: 400% 400%;
+        animation: heroGlow 12s ease infinite;
+        color: white; padding: 2rem 2.2rem; border-radius: 14px;
+        margin-bottom: 1.5rem; box-shadow: 0 8px 32px rgba(0,0,0,0.35);
+        border: 1px solid rgba(255,255,255,0.1);
+        position: relative; overflow: hidden;
     }
-    .hero-header h1 { margin: 0; font-size: 1.85rem; font-weight: 700; letter-spacing: -0.5px; }
-    .hero-header p  { margin: 0.5rem 0 0 0; opacity: 0.92; font-size: 1.05rem; }
+    .hero-header::before {
+        content: ''; position: absolute; top: -50%; left: -50%;
+        width: 200%; height: 200%;
+        background: radial-gradient(circle at 30% 40%, rgba(255,255,255,0.04) 0%, transparent 60%);
+        animation: heroShimmer 8s ease-in-out infinite;
+    }
+    @keyframes heroGlow {
+        0%   { background-position: 0% 50%; }
+        50%  { background-position: 100% 50%; }
+        100% { background-position: 0% 50%; }
+    }
+    @keyframes heroShimmer {
+        0%, 100% { transform: rotate(0deg); }
+        50%      { transform: rotate(180deg); }
+    }
+    .hero-header h1 { margin: 0; font-size: 1.95rem; font-weight: 700; letter-spacing: -0.5px; position: relative; z-index: 1; }
+    .hero-header p  { margin: 0.5rem 0 0 0; opacity: 0.92; font-size: 1.05rem; position: relative; z-index: 1; }
+
+    /* ── Metric Cards with glow ──────────────────────── */
     .metric-card {
-        background: rgba(46,134,193,0.12); border: 1px solid rgba(46,134,193,0.3);
-        border-radius: 10px; padding: 1.1rem; text-align: center;
-        box-shadow: 0 2px 6px rgba(0,0,0,0.15);
-        transition: transform 0.15s, box-shadow 0.15s;
+        background: linear-gradient(135deg, rgba(46,134,193,0.12) 0%, rgba(26,188,156,0.06) 100%);
+        border: 1px solid rgba(46,134,193,0.25);
+        border-radius: 12px; padding: 1.1rem; text-align: center;
+        box-shadow: 0 2px 8px rgba(0,0,0,0.15);
+        transition: all 0.2s ease;
+        position: relative; overflow: hidden;
     }
-    .metric-card:hover { transform: translateY(-2px); box-shadow: 0 4px 12px rgba(46,134,193,0.2); }
-    .metric-card h3 { margin: 0; font-size: 1.7rem; color: #5dade2; }
-    .metric-card p  { margin: 0.3rem 0 0 0; color: #aaa; font-size: 0.85rem; }
+    .metric-card::after {
+        content: ''; position: absolute; top: 0; left: -100%;
+        width: 100%; height: 100%;
+        background: linear-gradient(90deg, transparent, rgba(93,173,226,0.08), transparent);
+        animation: cardShine 4s ease-in-out infinite;
+    }
+    @keyframes cardShine {
+        0%   { left: -100%; }
+        50%  { left: 100%; }
+        100% { left: 100%; }
+    }
+    .metric-card:hover { transform: translateY(-3px); box-shadow: 0 6px 20px rgba(46,134,193,0.25); border-color: rgba(46,134,193,0.5); }
+    .metric-card h3 { margin: 0; font-size: 1.8rem; color: #5dade2; font-weight: 700; position: relative; z-index: 1; }
+    .metric-card p  { margin: 0.3rem 0 0 0; color: #999; font-size: 0.82rem; position: relative; z-index: 1; }
+
+    /* ── Agent Trace ─────────────────────────────────── */
     .agent-step {
-        background: rgba(46,134,193,0.08); border-left: 3px solid #2e86c1;
-        padding: 0.7rem 1rem; margin: 0.5rem 0; border-radius: 0 6px 6px 0;
+        background: rgba(46,134,193,0.06); border-left: 3px solid #2e86c1;
+        padding: 0.7rem 1rem; margin: 0.5rem 0; border-radius: 0 8px 8px 0;
         font-size: 0.88rem; color: #ddd;
+        transition: background 0.15s;
     }
+    .agent-step:hover { background: rgba(46,134,193,0.12); }
     .agent-step b { color: #5dade2; }
-    .agent-step span { color: #999; }
+    .agent-step span { color: #888; }
+
+    /* ── Badges ───────────────────────────────────────── */
     .tech-badge {
-        display: inline-block; background: rgba(46,134,193,0.15);
-        border: 1px solid rgba(46,134,193,0.3); border-radius: 6px;
-        padding: 2px 8px; font-size: 0.72rem; color: #5dade2;
-        margin: 2px 3px; font-weight: 500;
+        display: inline-block; background: rgba(46,134,193,0.12);
+        border: 1px solid rgba(46,134,193,0.25); border-radius: 20px;
+        padding: 3px 10px; font-size: 0.72rem; color: #5dade2;
+        margin: 2px 3px; font-weight: 500; letter-spacing: 0.3px;
+        transition: all 0.15s;
     }
-    .action-card {
-        border-radius: 0 8px 8px 0; padding: 1rem 1.2rem; margin: 0.6rem 0;
-    }
+    .tech-badge:hover { background: rgba(46,134,193,0.25); transform: scale(1.05); }
+
+    /* ── Sidebar ──────────────────────────────────────── */
     div[data-testid="stSidebarContent"] {
-        background: rgba(13,33,55,0.4);
+        background: linear-gradient(180deg, rgba(13,33,55,0.5) 0%, rgba(13,33,55,0.3) 100%);
     }
+
+    /* ── Smooth scrollbar ─────────────────────────────── */
+    ::-webkit-scrollbar { width: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(46,134,193,0.3); border-radius: 3px; }
+    ::-webkit-scrollbar-thumb:hover { background: rgba(46,134,193,0.5); }
+
+    /* ── Story card ───────────────────────────────────── */
+    .story-card {
+        background: linear-gradient(135deg, rgba(46,134,193,0.08) 0%, rgba(26,188,156,0.04) 100%);
+        border: 1px solid rgba(46,134,193,0.2); border-radius: 14px;
+        padding: 1.5rem 1.8rem; margin: 1rem 0;
+        box-shadow: 0 4px 16px rgba(0,0,0,0.15);
+    }
+    .story-card h3 { color: #5dade2; margin: 0 0 8px 0; }
+    .story-card .big-stat { font-size: 2.5rem; font-weight: 700; color: #48c9b0; margin: 8px 0; }
+    .story-card p { color: #bbb; line-height: 1.6; }
 </style>
 """, unsafe_allow_html=True)
 
@@ -213,13 +274,14 @@ with st.sidebar:
     st.markdown("### Navigation")
     page = st.radio(
         "View:", [
+            "Story Mode",
             "AI Assistant", "Priority Actions",
             "Document Parser", "Evaluation",
             "Interactive Map", "Dashboard",
             "Referral Finder", "Anomalies", "Medical Deserts",
             "Population Coverage",
             "Data Validation", "Region Comparison",
-            "Architecture", "Export Reports",
+            "Export Reports",
         ],
         label_visibility="collapsed",
     )
@@ -264,10 +326,134 @@ with st.sidebar:
 
 
 # ═══════════════════════════════════════════════════════════════════════════════
+# Story Mode — Guided Narrative
+# ═══════════════════════════════════════════════════════════════════════════════
+
+if page == "Story Mode":
+    from src.application.analytics import GHANA_POPULATION, TOTAL_POPULATION
+
+    n_fac = len(df)
+    n_hosp = len(df[df["facilityTypeId"] == "hospital"])
+    n_docs = int(df["numberDoctors"].dropna().sum())
+    n_anom = len(anomalies)
+    n_critical = len(desert_df[desert_df["desert_severity_score"] >= 70])
+    worst_region = desert_df.iloc[0]["region"] if len(desert_df) > 0 else "Unknown"
+    worst_score = desert_df.iloc[0]["desert_severity_score"] if len(desert_df) > 0 else 0
+
+    # Card 1: The Problem
+    st.markdown(f"""
+    <div class="story-card">
+        <h3>The Challenge</h3>
+        <p>Ghana has <b style="color:#fff;">{TOTAL_POPULATION:,.0f}</b> people spread across 16 regions.
+        Healthcare isn't evenly distributed — some regions have dozens of hospitals while others
+        have almost nothing. <b style="color:#e74c3c;">The problem isn't a lack of expertise. It's a coordination failure.</b></p>
+        <div class="big-stat">{n_fac:,}</div>
+        <p>Healthcare facilities in our dataset, but only <b style="color:#5dade2;">{n_hosp}</b> are hospitals
+        and only <b style="color:#5dade2;">{n_docs}</b> doctors are recorded.</p>
+    </div>
+    """, unsafe_allow_html=True)
+
+    # Card 2: What We Found
+    c1, c2, c3 = st.columns(3)
+    with c1:
+        st.markdown(f"""
+        <div class="story-card" style="text-align:center;">
+            <div class="big-stat" style="color:#e74c3c;">{n_critical}</div>
+            <h3>Critical Medical Deserts</h3>
+            <p>Regions where healthcare access is dangerously low — facilities are too few and too far apart.</p>
+        </div>""", unsafe_allow_html=True)
+    with c2:
+        st.markdown(f"""
+        <div class="story-card" style="text-align:center;">
+            <div class="big-stat" style="color:#e67e22;">{n_anom}</div>
+            <h3>Data Anomalies Found</h3>
+            <p>Suspicious claims, missing data, and inconsistencies detected by our AI anomaly engine.</p>
+        </div>""", unsafe_allow_html=True)
+    with c3:
+        st.markdown(f"""
+        <div class="story-card" style="text-align:center;">
+            <div class="big-stat" style="color:#5dade2;">{len(system['priority_actions'])}</div>
+            <h3>Action Items Generated</h3>
+            <p>Ranked, actionable recommendations for the Virtue Foundation to act on immediately.</p>
+        </div>""", unsafe_allow_html=True)
+
+    # Card 3: The Worst Desert
+    st.markdown(f"""
+    <div class="story-card">
+        <h3>Spotlight: {worst_region}</h3>
+        <p>The most underserved region scores <b style="color:#e74c3c;">{worst_score}/100</b> on our
+        Medical Desert Severity Index. Population: <b style="color:#fff;">{GHANA_POPULATION.get(worst_region, 0):,}</b>.</p>
+        <p>This means people in {worst_region} face the longest travel times, fewest doctors, and
+        largest gaps in critical services like emergency surgery and maternal care.</p>
+    </div>
+    """, unsafe_allow_html=True)
+
+    # Card 4: Our Solution — Agent Pipeline Visualization
+    st.markdown("""
+    <div class="story-card">
+        <h3>Our IDP Agent System</h3>
+        <p style="margin-bottom:16px;">A 7-agent AI pipeline that parses, searches, verifies, and synthesizes
+        healthcare intelligence from unstructured documents — with full citations and explainable reasoning.</p>
+    </div>
+    """, unsafe_allow_html=True)
+
+    # Animated agent pipeline
+    pipeline_html = """
+    <div style="display:flex;justify-content:center;gap:4px;flex-wrap:wrap;margin:8px 0 20px;">
+    """ + "".join([
+        f'<div style="background:rgba(46,134,193,{0.08 + i*0.04});border:1px solid rgba(46,134,193,{0.2 + i*0.05});'
+        f'border-radius:10px;padding:10px 14px;text-align:center;min-width:120px;'
+        f'animation:fadeInUp 0.5s ease {i*0.15}s both;">'
+        f'<div style="font-size:1.5rem;">{icon}</div>'
+        f'<div style="color:#5dade2;font-size:0.78rem;font-weight:600;margin-top:4px;">{name}</div>'
+        f'<div style="color:#888;font-size:0.68rem;">{desc}</div></div>'
+        for i, (icon, name, desc) in enumerate([
+            ("🎯", "Planner", "Decomposes query"),
+            ("🔍", "RAG", "Semantic search"),
+            ("💾", "SQL", "Structured query"),
+            ("✅", "Verifier", "Cross-checks"),
+            ("📊", "Gap Analyst", "Desert scoring"),
+            ("🧠", "Synthesizer", "Cited response"),
+            ("🔄", "Reflector", "Quality check"),
+        ])
+    ]) + """
+    </div>
+    <style>@keyframes fadeInUp { from { opacity:0; transform:translateY(16px); } to { opacity:1; transform:translateY(0); } }</style>
+    """
+    st.components.v1.html(pipeline_html, height=140)
+
+    # Card 5: 3D Map Preview
+    st.markdown("### Healthcare Density Across Ghana")
+    import pydeck as pdk
+    geo_story = df[df["latitude"].notna()][["latitude", "longitude"]].copy()
+    geo_story = geo_story.rename(columns={"latitude": "lat", "longitude": "lon"})
+    layer = pdk.Layer(
+        "HexagonLayer", data=geo_story, get_position=["lon", "lat"],
+        radius=6000, elevation_scale=80, elevation_range=[0, 2500],
+        extruded=True, coverage=0.85,
+        color_range=[[13, 33, 55], [26, 82, 118], [46, 134, 193], [72, 201, 176], [241, 196, 15], [231, 76, 60]],
+    )
+    view = pdk.ViewState(latitude=7.95, longitude=-1.03, zoom=6, pitch=50, bearing=-15)
+    st.pydeck_chart(pdk.Deck(layers=[layer], initial_view_state=view,
+                              map_style="mapbox://styles/mapbox/dark-v11"), use_container_width=True)
+
+    # CTA
+    st.markdown("""
+    <div style="text-align:center;margin:2rem 0 1rem;">
+        <p style="color:#5dade2;font-size:1.1rem;font-weight:600;">
+            Ready to explore? Use the sidebar to navigate to any feature.</p>
+        <p style="color:#888;font-size:0.9rem;">
+            Try the <b>AI Assistant</b> to ask questions, <b>Document Parser</b> to upload new data,
+            or <b>Priority Actions</b> to see what needs doing first.</p>
+    </div>
+    """, unsafe_allow_html=True)
+
+
+# ═══════════════════════════════════════════════════════════════════════════════
 # AI Assistant
 # ═══════════════════════════════════════════════════════════════════════════════
 
-if page == "AI Assistant":
+elif page == "AI Assistant":
     if "messages" not in st.session_state:
         st.session_state.messages = []
     if "conversation_history" not in st.session_state:
@@ -302,9 +488,28 @@ if page == "AI Assistant":
             st.markdown(query)
 
         with st.chat_message("assistant"):
-            with st.spinner("Agents analyzing your query..."):
+            with st.spinner(""):
+                # Show animated pipeline while processing
+                pipeline_anim = st.empty()
+                pipeline_anim.markdown(
+                    '<div style="display:flex;justify-content:center;gap:6px;margin:8px 0;">'
+                    + "".join([
+                        f'<div style="background:rgba(46,134,193,0.1);border:1px solid rgba(46,134,193,0.3);'
+                        f'border-radius:8px;padding:6px 10px;text-align:center;min-width:70px;'
+                        f'animation:pulse 1.5s ease-in-out {i*0.2}s infinite;">'
+                        f'<span style="font-size:1.1rem;">{icon}</span>'
+                        f'<div style="color:#5dade2;font-size:0.65rem;font-weight:600;">{name}</div></div>'
+                        for i, (icon, name) in enumerate([
+                            ("🎯", "Plan"), ("🔍", "RAG"), ("💾", "SQL"),
+                            ("✅", "Verify"), ("📊", "Gaps"), ("🧠", "Synth"), ("🔄", "Reflect"),
+                        ])
+                    ])
+                    + '</div><style>@keyframes pulse{0%,100%{opacity:0.4;transform:scale(0.95)}50%{opacity:1;transform:scale(1.05)}}</style>',
+                    unsafe_allow_html=True,
+                )
                 agent_system = get_agent_system()
                 result = agent_system.run(query, conversation_history=st.session_state.conversation_history)
+                pipeline_anim.empty()
 
             response_text = result.get("final_response", "Could not generate a response.")
             st.markdown(response_text)
@@ -606,6 +811,8 @@ elif page == "Evaluation":
 
 elif page == "Interactive Map":
     st.markdown("## Ghana Healthcare Facility Map")
+
+    map_mode = st.radio("Map View:", ["3D Density Map", "Classic Map"], horizontal=True, key="map_mode")
     col1, col2 = st.columns([3, 1])
     with col2:
         st.markdown("### Filters")
@@ -621,10 +828,49 @@ elif page == "Interactive Map":
         st.metric("Geocoded", filtered["latitude"].notna().sum())
 
     with col1:
-        from src.presentation.map_builder import create_facility_map
-        from streamlit_folium import st_folium
-        m = create_facility_map(filtered, desert_df if show_deserts else None)
-        st_folium(m, width=900, height=600, returned_objects=[])
+        if map_mode == "3D Density Map":
+            import pydeck as pdk
+            geo = filtered[filtered["latitude"].notna()][["latitude", "longitude", "name", "facilityTypeId", "region", "access_score"]].copy()
+            geo = geo.rename(columns={"latitude": "lat", "longitude": "lon"})
+            type_color = {"hospital": [231, 76, 60, 180], "clinic": [52, 152, 219, 180],
+                          "pharmacy": [46, 204, 113, 180], "doctor": [155, 89, 182, 180],
+                          "dentist": [243, 156, 18, 180]}
+            geo["color"] = geo["facilityTypeId"].map(lambda t: type_color.get(t, [150, 150, 150, 150]))
+            geo["elevation"] = geo["access_score"].fillna(10) * 30
+
+            layers = [
+                pdk.Layer(
+                    "HexagonLayer",
+                    data=geo, get_position=["lon", "lat"],
+                    radius=5000, elevation_scale=80, elevation_range=[0, 3000],
+                    pickable=True, extruded=True,
+                    auto_highlight=True,
+                    coverage=0.8,
+                    color_range=[
+                        [26, 82, 118], [46, 134, 193], [72, 201, 176],
+                        [241, 196, 15], [230, 126, 34], [231, 76, 60],
+                    ],
+                ),
+                pdk.Layer(
+                    "ScatterplotLayer",
+                    data=geo, get_position=["lon", "lat"],
+                    get_color="color", get_radius=800,
+                    pickable=True, opacity=0.7,
+                ),
+            ]
+
+            view = pdk.ViewState(latitude=7.95, longitude=-1.03, zoom=6.2, pitch=45, bearing=0)
+            deck = pdk.Deck(
+                layers=layers, initial_view_state=view,
+                map_style="mapbox://styles/mapbox/dark-v11",
+                tooltip={"text": "{name}\n{facilityTypeId} — {region}\nAccess Score: {access_score}"},
+            )
+            st.pydeck_chart(deck, use_container_width=True)
+        else:
+            from src.presentation.map_builder import create_facility_map
+            from streamlit_folium import st_folium
+            m = create_facility_map(filtered, desert_df if show_deserts else None)
+            st_folium(m, width=900, height=600, returned_objects=[])
 
 
 # ═══════════════════════════════════════════════════════════════════════════════
@@ -683,24 +929,78 @@ elif page == "Dashboard":
     )
 
     st.markdown("---")
-    c1, c2 = st.columns(2)
-    with c1:
-        st.markdown("### Facilities by Region")
-        st.bar_chart(df["region"].value_counts().head(16))
-    with c2:
-        st.markdown("### Facility Types")
-        st.bar_chart(df["facilityTypeId"].value_counts())
+
+    import plotly.express as px
+    import plotly.graph_objects as go
 
     c1, c2 = st.columns(2)
     with c1:
-        st.markdown("### Top Specialties")
-        all_specs = [s for specs in df["specialties_parsed"] for s in specs]
-        st.bar_chart(pd.Series(Counter(all_specs)).sort_values(ascending=False).head(15))
+        region_counts = df["region"].value_counts().head(16).reset_index()
+        region_counts.columns = ["Region", "Count"]
+        fig = px.bar(region_counts, x="Count", y="Region", orientation="h",
+                     color="Count", color_continuous_scale=["#1a5276", "#2e86c1", "#48c9b0"],
+                     title="Facilities by Region")
+        fig.update_layout(
+            plot_bgcolor="rgba(0,0,0,0)", paper_bgcolor="rgba(0,0,0,0)",
+            font_color="#ccc", showlegend=False, height=400,
+            margin=dict(l=0, r=0, t=40, b=0),
+            coloraxis_showscale=False,
+        )
+        fig.update_yaxes(autorange="reversed")
+        st.plotly_chart(fig, use_container_width=True)
     with c2:
-        st.markdown("### Facility Access Score Distribution")
-        score_bins = pd.cut(df["access_score"], bins=[0, 20, 40, 60, 80, 100],
-                            labels=["0-20", "21-40", "41-60", "61-80", "81-100"])
-        st.bar_chart(score_bins.value_counts().sort_index())
+        type_counts = df["facilityTypeId"].value_counts().reset_index()
+        type_counts.columns = ["Type", "Count"]
+        colors = {"hospital": "#e74c3c", "clinic": "#3498db", "pharmacy": "#2ecc71",
+                  "doctor": "#9b59b6", "dentist": "#f39c12"}
+        type_counts["color"] = type_counts["Type"].map(colors).fillna("#888")
+        fig2 = px.pie(type_counts, values="Count", names="Type",
+                      color="Type", color_discrete_map=colors,
+                      title="Facility Types", hole=0.45)
+        fig2.update_layout(
+            plot_bgcolor="rgba(0,0,0,0)", paper_bgcolor="rgba(0,0,0,0)",
+            font_color="#ccc", height=400,
+            margin=dict(l=0, r=0, t=40, b=0),
+        )
+        fig2.update_traces(textposition="inside", textinfo="percent+label",
+                           textfont_size=11, textfont_color="#fff")
+        st.plotly_chart(fig2, use_container_width=True)
+
+    c1, c2 = st.columns(2)
+    with c1:
+        all_specs = [s for specs in df["specialties_parsed"] for s in specs]
+        spec_data = pd.Series(Counter(all_specs)).sort_values(ascending=False).head(12).reset_index()
+        spec_data.columns = ["Specialty", "Count"]
+        fig3 = px.bar(spec_data, x="Count", y="Specialty", orientation="h",
+                      color="Count", color_continuous_scale=["#2e86c1", "#48c9b0", "#1abc9c"],
+                      title="Top Medical Specialties")
+        fig3.update_layout(
+            plot_bgcolor="rgba(0,0,0,0)", paper_bgcolor="rgba(0,0,0,0)",
+            font_color="#ccc", showlegend=False, height=400,
+            margin=dict(l=0, r=0, t=40, b=0),
+            coloraxis_showscale=False,
+        )
+        fig3.update_yaxes(autorange="reversed")
+        st.plotly_chart(fig3, use_container_width=True)
+    with c2:
+        fig4 = go.Figure()
+        fig4.add_trace(go.Histogram(
+            x=df["access_score"], nbinsx=20,
+            marker_color="#2e86c1", marker_line_color="#1a5276",
+            marker_line_width=1, opacity=0.85,
+        ))
+        fig4.update_layout(
+            title="Facility Access Score Distribution",
+            xaxis_title="Access Score (0-100)", yaxis_title="Count",
+            plot_bgcolor="rgba(0,0,0,0)", paper_bgcolor="rgba(0,0,0,0)",
+            font_color="#ccc", height=400,
+            margin=dict(l=0, r=0, t=40, b=0),
+            bargap=0.05,
+        )
+        fig4.add_vline(x=df["access_score"].mean(), line_dash="dash",
+                       line_color="#48c9b0", annotation_text=f"Mean: {df['access_score'].mean():.0f}",
+                       annotation_font_color="#48c9b0")
+        st.plotly_chart(fig4, use_container_width=True)
 
     st.markdown("### Facility Explorer")
     search = st.text_input("Search by name, city, or specialty:")
@@ -1097,168 +1397,6 @@ elif page == "Region Comparison":
                 st.markdown(f"- {g}")
         else:
             st.success("No critical gaps detected")
-
-
-# ═══════════════════════════════════════════════════════════════════════════════
-# Architecture — Databricks Integration
-# ═══════════════════════════════════════════════════════════════════════════════
-
-elif page == "Architecture":
-    st.markdown("## System Architecture & Databricks Integration")
-    st.markdown("*How this IDP agent maps to the Databricks ecosystem for production deployment.*")
-
-    st.markdown("""
-### Multi-Agent IDP Architecture
-
-```
-┌──────────────────────────────────────────────────────────────┐
-│                   Natural Language Interface                  │
-│              (Streamlit Chat + Document Upload)               │
-└──────────────────────────┬───────────────────────────────────┘
-                           │
-┌──────────────────────────▼───────────────────────────────────┐
-│              Planning Agent (LangGraph Orchestrator)          │
-│              • Query decomposition & routing                 │
-│              • Adaptive agent selection                      │
-│              • Multi-turn conversation memory                │
-└────────┬──────────┬──────────┬──────────┬────────────────────┘
-         │          │          │          │
-    ┌────▼───┐ ┌───▼────┐ ┌──▼────┐ ┌──▼──────┐
-    │  RAG   │ │Text2SQL│ │Verify │ │  Gap    │
-    │ Agent  │ │ Agent  │ │ Agent │ │Analysis │
-    │        │ │        │ │       │ │  Agent  │
-    │ FAISS  │ │DuckDB  │ │Rules  │ │Desert   │
-    │Vectors │ │Engine  │ │Engine │ │Scoring  │
-    └────┬───┘ └───┬────┘ └──┬────┘ └──┬──────┘
-         │         │         │         │
-    ┌────▼─────────▼─────────▼─────────▼──────┐
-    │         Synthesis Agent (LLM)            │
-    │    • Cross-reference all findings        │
-    │    • Generate cited response             │
-    │    • Confidence scoring                  │
-    └──────────────────┬───────────────────────┘
-                       │
-    ┌──────────────────▼───────────────────────┐
-    │       Self-Reflection Agent               │
-    │    • Quality check on response            │
-    │    • Flag low-confidence answers          │
-    └──────────────────┬───────────────────────┘
-                       │
-    ┌──────────────────▼───────────────────────┐
-    │              Output Layer                 │
-    │  • Structured findings + citations       │
-    │  • Interactive map visualization         │
-    │  • MLflow experiment tracking            │
-    └──────────────────────────────────────────┘
-```
-""")
-
-    st.markdown("---")
-    st.markdown("### Databricks Ecosystem Mapping")
-
-    components = [
-        {
-            "current": "FAISS Vector Store",
-            "databricks": "Databricks Vector Search (Mosaic AI)",
-            "benefit": "Managed vector index with automatic updates, scaling, and governance via Unity Catalog",
-            "icon": "🔍",
-        },
-        {
-            "current": "DuckDB (in-memory SQL)",
-            "databricks": "Delta Lake + Databricks SQL",
-            "benefit": "ACID-compliant storage with time travel, schema enforcement, and serverless SQL warehouses",
-            "icon": "💾",
-        },
-        {
-            "current": "MLflow (local tracking)",
-            "databricks": "Managed MLflow on Databricks",
-            "benefit": "Centralized experiment tracking with model registry, auto-logging, and team collaboration",
-            "icon": "📊",
-        },
-        {
-            "current": "Groq LLM API",
-            "databricks": "Databricks Foundation Model APIs / Model Serving",
-            "benefit": "Secure, governed model serving with pay-per-token, custom fine-tuning, and AI Gateway",
-            "icon": "🧠",
-        },
-        {
-            "current": "Pandas DataFrames",
-            "databricks": "Spark DataFrames + Delta Tables",
-            "benefit": "Distributed processing for large-scale healthcare datasets across multiple countries",
-            "icon": "⚡",
-        },
-        {
-            "current": "Local file cache (.pkl)",
-            "databricks": "Unity Catalog + Delta Lake",
-            "benefit": "Unified governance, lineage tracking, access control, and audit logging for healthcare data",
-            "icon": "🔒",
-        },
-        {
-            "current": "LangGraph (local)",
-            "databricks": "Databricks Mosaic AI Agent Framework",
-            "benefit": "Production-grade agent deployment with monitoring, A/B testing, and automatic scaling",
-            "icon": "🤖",
-        },
-    ]
-
-    for comp in components:
-        st.markdown(
-            f'<div style="display:flex;gap:16px;border:1px solid rgba(46,134,193,0.2);'
-            f'border-radius:8px;padding:14px 18px;margin:8px 0;'
-            f'background:rgba(46,134,193,0.04);">'
-            f'<div style="font-size:2rem;">{comp["icon"]}</div>'
-            f'<div style="flex:1;">'
-            f'<div style="display:flex;align-items:center;gap:12px;">'
-            f'<span style="color:#888;font-size:0.85rem;">{comp["current"]}</span>'
-            f'<span style="color:#5dade2;">→</span>'
-            f'<span style="color:#5dade2;font-weight:600;">{comp["databricks"]}</span></div>'
-            f'<p style="margin:4px 0 0;color:#999;font-size:0.85rem;">{comp["benefit"]}</p>'
-            f'</div></div>',
-            unsafe_allow_html=True,
-        )
-
-    st.markdown("---")
-    st.markdown("### Tech Stack & Evaluation Criteria Alignment")
-
-    criteria = [
-        ("Technical Accuracy (35%)", [
-            "Multi-agent system with 7 specialized agents (Planning, RAG, SQL, Verification, Gap Analysis, Synthesis, Self-Reflection)",
-            "Evaluation framework with 10 test queries measuring retrieval precision and response quality",
-            "Pydantic schema validation against official Virtue Foundation data models",
-            "Row-level citations with [Row X] notation for full data provenance",
-        ]),
-        ("IDP Innovation (30%)", [
-            "Real-time document upload & parse — extract structured data from free-form text using LLM + Pydantic",
-            "Multi-source synthesis across RAG + SQL + anomaly data with cross-referencing",
-            "Anomaly detection engine identifying 442 suspicious claims and data quality issues",
-            "Self-reflection agent that validates response quality before delivery",
-        ]),
-        ("Social Impact (25%)", [
-            "Medical desert scoring with population coverage analysis (WHO benchmarks)",
-            "21 auto-generated priority action items ranked by urgency for immediate VF action",
-            "Referral path finder to reduce time-to-treatment for emergency patients",
-            "Population coverage analysis showing doctor gaps vs WHO 1:1000 target",
-        ]),
-        ("User Experience (10%)", [
-            "Natural language chat with multi-turn conversation memory",
-            "Confidence scoring and smart follow-up suggestions on every response",
-            "14 specialized views: AI chat, maps, dashboards, export reports, and more",
-            "Emergency mode quick-access buttons for critical care referrals",
-        ]),
-    ]
-
-    for title, points in criteria:
-        st.markdown(f"#### {title}")
-        for p in points:
-            st.markdown(f"- {p}")
-
-    st.markdown("---")
-    st.markdown("### Current System Metrics")
-    c1, c2, c3, c4 = st.columns(4)
-    c1.metric("Facilities Parsed", len(df))
-    c2.metric("Agents in Pipeline", "7")
-    c3.metric("Test Queries", "10")
-    c4.metric("Anomalies Detected", len(anomalies))
 
 
 # ═══════════════════════════════════════════════════════════════════════════════
