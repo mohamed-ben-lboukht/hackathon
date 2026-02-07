@@ -42,13 +42,7 @@ st.markdown("""
         background: #f0f7ff; border-left: 3px solid #2e86c1;
         padding: 0.6rem 0.9rem; margin: 0.4rem 0; border-radius: 0 6px 6px 0; font-size: 0.88rem;
     }
-    .anomaly-box {
-        background: #fdedec; border: 1px solid #e74c3c; border-radius: 6px;
-        padding: 0.6rem 0.9rem; margin: 0.4rem 0; font-size: 0.85rem;
-    }
-    .desert-high   { border-left: 4px solid #e74c3c; }
-    .desert-medium { border-left: 4px solid #e67e22; }
-    .desert-low    { border-left: 4px solid #27ae60; }
+    /* Removed: theme-incompatible hard-coded light backgrounds */
 </style>
 """, unsafe_allow_html=True)
 
@@ -315,13 +309,21 @@ elif page == "Anomalies":
     sev = st.multiselect("Severity:", ["HIGH", "MEDIUM", "LOW"], default=["HIGH", "MEDIUM"])
     typ = st.multiselect("Type:", list({a["type"] for a in anomalies}), default=list({a["type"] for a in anomalies}))
 
-    for a in [a for a in anomalies if a["severity"] in sev and a["type"] in typ][:60]:
+    filtered_anomalies = [a for a in anomalies if a["severity"] in sev and a["type"] in typ]
+    st.caption(f"Showing {min(len(filtered_anomalies), 60)} of {len(filtered_anomalies)} anomalies")
+
+    for a in filtered_anomalies[:60]:
         icon = {"HIGH": "🔴", "MEDIUM": "🟡", "LOW": "🟢"}.get(a["severity"], "")
-        sclass = {"HIGH": "desert-high", "MEDIUM": "desert-medium", "LOW": "desert-low"}.get(a["severity"], "")
+        sev_color = {"HIGH": "#e74c3c", "MEDIUM": "#e67e22", "LOW": "#27ae60"}.get(a["severity"], "#888")
+        bg_color = {"HIGH": "rgba(231,76,60,0.1)", "MEDIUM": "rgba(230,126,34,0.08)", "LOW": "rgba(39,174,96,0.06)"}.get(a["severity"], "rgba(0,0,0,0.05)")
         st.markdown(
-            f'<div class="anomaly-box {sclass}">{icon} <b>[{a["severity"]}] {a["type"]}</b> — {a["facility_name"]}<br>'
-            f'{a["description"]}<br><span style="color:#888;">Rec: {a["recommendation"]}</span><br>'
-            f'<span style="color:#aaa;font-size:0.8em;">Citation: Row {a["citation_row"]}</span></div>',
+            f'<div style="border-left:3px solid {sev_color};background:{bg_color};'
+            f'padding:0.7rem 1rem;margin:0.4rem 0;border-radius:0 6px 6px 0;">'
+            f'{icon} <b style="color:{sev_color};">[{a["severity"]}] {a["type"]}</b>'
+            f' — <b style="color:#ddd;">{a["facility_name"]}</b><br>'
+            f'<span style="color:#bbb;">{a["description"]}</span><br>'
+            f'<span style="color:#8ab;">Rec: {a["recommendation"]}</span><br>'
+            f'<span style="color:#777;font-size:0.8em;">Citation: Row {a["citation_row"]}</span></div>',
             unsafe_allow_html=True,
         )
 
@@ -346,19 +348,21 @@ elif page == "Medical Deserts":
 
     for _, row in desert_df.iterrows():
         sev = row["desert_severity_score"]
-        if sev >= 70: color, label = "#e74c3c", "CRITICAL"
-        elif sev >= 50: color, label = "#e67e22", "HIGH"
-        elif sev >= 30: color, label = "#f1c40f", "MODERATE"
-        else: color, label = "#27ae60", "LOW"
+        if sev >= 70: color, label, bg = "#e74c3c", "CRITICAL", "rgba(231,76,60,0.1)"
+        elif sev >= 50: color, label, bg = "#e67e22", "HIGH", "rgba(230,126,34,0.1)"
+        elif sev >= 30: color, label, bg = "#f1c40f", "MODERATE", "rgba(241,196,15,0.08)"
+        else: color, label, bg = "#27ae60", "LOW", "rgba(39,174,96,0.08)"
         missing = ", ".join(row.get("missing_critical_services", []))
         st.markdown(
             f"""<div style="border-left:4px solid {color};padding:0.8rem 1rem;margin:0.5rem 0;
-            background:#fafafa;border-radius:0 6px 6px 0;">
-            <h4 style="margin:0;">{row['region']}
-                <span style="color:{color};font-size:0.9rem;margin-left:10px;">{label} — {sev}/100</span></h4>
-            <p style="margin:4px 0;"><b>Facilities:</b> {row['total_facilities']} | <b>Hospitals:</b> {row['hospitals']}
-            | <b>Specialties:</b> {row['unique_specialties']} | <b>Doctors:</b> {int(row['total_doctors_recorded'])}</p>
-            <p style="margin:4px 0;color:#c0392b;"><b>Missing:</b> {missing or 'None identified'}</p></div>""",
+            background:{bg};border-radius:0 6px 6px 0;">
+            <h4 style="margin:0;color:{color};font-weight:700;">{row['region']}
+                <span style="font-size:0.9rem;margin-left:10px;font-weight:400;">{label} — {sev}/100</span></h4>
+            <p style="margin:6px 0;color:#ccc;"><b style="color:#eee;">Facilities:</b> {row['total_facilities']}
+            &nbsp;|&nbsp; <b style="color:#eee;">Hospitals:</b> {row['hospitals']}
+            &nbsp;|&nbsp; <b style="color:#eee;">Specialties:</b> {row['unique_specialties']}
+            &nbsp;|&nbsp; <b style="color:#eee;">Doctors:</b> {int(row['total_doctors_recorded'])}</p>
+            <p style="margin:4px 0;color:#e88;"><b>Missing:</b> {missing or 'None identified'}</p></div>""",
             unsafe_allow_html=True,
         )
 

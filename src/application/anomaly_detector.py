@@ -118,12 +118,52 @@ def compute_desert_scores(df: pd.DataFrame) -> pd.DataFrame:
         docs = group["numberDoctors"].dropna()
         total_doctors = docs.sum() if len(docs) > 0 else 0
 
-        severity = min(100,
-            max(0, (5 - n_hospitals)) * 10
-            + len(missing_critical) * 8
-            + max(0, (1 - avg_completeness)) * 20
-            + max(0, (10 - total_doctors)) * 2
-        )
+        # Calibrated severity score (0-100) using weighted components
+        total_critical = len(CRITICAL_CAPABILITIES)  # 9
+        missing_ratio = len(missing_critical) / total_critical if total_critical > 0 else 0
+
+        # Component 1: Hospital coverage (0-25 pts)
+        #   0 hospitals = 25, 1-2 = 15, 3-5 = 8, 6-10 = 3, >10 = 0
+        if n_hospitals == 0:
+            hospital_score = 25
+        elif n_hospitals <= 2:
+            hospital_score = 15
+        elif n_hospitals <= 5:
+            hospital_score = 8
+        elif n_hospitals <= 10:
+            hospital_score = 3
+        else:
+            hospital_score = 0
+
+        # Component 2: Critical service coverage (0-35 pts)
+        service_score = missing_ratio * 35
+
+        # Component 3: Doctor availability (0-20 pts)
+        docs_per_facility = total_doctors / max(n_facilities, 1)
+        if docs_per_facility < 0.05:
+            doctor_score = 20
+        elif docs_per_facility < 0.2:
+            doctor_score = 12
+        elif docs_per_facility < 0.5:
+            doctor_score = 5
+        else:
+            doctor_score = 0
+
+        # Component 4: Data completeness (0-10 pts)
+        completeness_penalty = max(0, (1 - avg_completeness)) * 10
+
+        # Component 5: Specialty diversity (0-10 pts)
+        if len(all_specialties) <= 2:
+            specialty_score = 10
+        elif len(all_specialties) <= 5:
+            specialty_score = 6
+        elif len(all_specialties) <= 10:
+            specialty_score = 3
+        else:
+            specialty_score = 0
+
+        severity = min(100, hospital_score + service_score + doctor_score
+                       + completeness_penalty + specialty_score)
 
         data.append({
             "region": region_name,
